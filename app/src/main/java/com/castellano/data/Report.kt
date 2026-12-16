@@ -28,6 +28,7 @@ object Report {
             .put("version", 1)
             .put("date", LocalDate.ofEpochDay(today).toString())
             .put("daysPractised", JSONArray(p.doneDays.sorted().map { LocalDate.ofEpochDay(it).toString() }))
+            .put("listeningDays", JSONArray(p.outsideDays.sorted().map { LocalDate.ofEpochDay(it).toString() }))
             .put("cardsNotSeenYet", unseen)
             .put("cards", cards)
             .toString(2)

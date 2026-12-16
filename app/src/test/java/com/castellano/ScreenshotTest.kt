@@ -50,6 +50,13 @@ class ScreenshotTest {
     }
 
     @Test fun home() { compose.setContent { Desk { HomeScreen(ready, today, {}, {}, {}, {}) } }; save("app-home") }
+    private fun nudge(done: Boolean = false) = com.castellano.ui.NudgeUi(
+        com.castellano.nudge.Nudge.Activities[0].title, com.castellano.nudge.Nudge.Activities[0].detail,
+        com.castellano.nudge.Nudge.Activities[0].doneWhen, "Open podcasts", done, "6:00 PM", true, true,
+        {}, {}, {}, {}, {}, {},
+    )
+    @Test @Config(qualifiers = "w400dp-h900dp-xhdpi")
+    fun homeNudge() { compose.setContent { Desk { HomeScreen(ready, today, {}, {}, {}, {}, nudge = nudge()) } }; save("app-home-nudge") }
     @Test fun homeRevealed() { compose.setContent { Desk { HomeScreen(ready.copy(revealedDay = today), today, {}, {}, {}, {}) } }; save("app-home-revealed") }
     @Test fun homeBack() { compose.setContent { Desk { HomeScreen(back, today, {}, {}, {}, {}) } }; save("app-home-back") }
     @Test fun learnCard() { compose.setContent { Desk { CardScreen(Deck.cards[1], true, 1, 9, false, {}, {}, {}, {}) } }; save("app-learn") }

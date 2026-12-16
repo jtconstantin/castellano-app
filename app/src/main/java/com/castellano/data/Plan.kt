@@ -15,6 +15,8 @@ data class Progress(
     val doneDays: Set<Long> = emptySet(),
     /** The day the widget's word was tapped open, so it stays open until midnight. */
     val revealedDay: Long = -1,
+    /** Days you marked a podcast or an episode done. They fill the week squares too. */
+    val outsideDays: Set<Long> = emptySet(),
 ) {
     val lastDone: Long? get() = doneDays.maxOrNull()
 }
@@ -118,7 +120,7 @@ object Plan {
     /** Monday to Sunday of this week: true for each day you practised. */
     fun week(p: Progress, today: Long): List<Boolean> {
         val monday = LocalDate.ofEpochDay(today).with(DayOfWeek.MONDAY).toEpochDay()
-        return (0 until 7).map { (monday + it) in p.doneDays }
+        return (0 until 7).map { (monday + it) in p.doneDays || (monday + it) in p.outsideDays }
     }
 
     fun weekText(p: Progress, today: Long): String {

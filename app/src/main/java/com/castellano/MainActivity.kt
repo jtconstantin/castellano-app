@@ -21,6 +21,8 @@ import com.castellano.ui.Desk
 import com.castellano.ui.DoneScreen
 import com.castellano.ui.HomeScreen
 import com.castellano.widget.SpanishWidget
+import com.castellano.nudge.Nudge
+import com.castellano.ui.NudgeUi
 
 class MainActivity : ComponentActivity() {
     private lateinit var speech: Speech
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
         speech = Speech(this)
         progress = Store.load(this)
         com.castellano.data.Look.load(this)
+        Nudge.schedule(this)
         handle(intent)
         setContent {
             val q = queue
@@ -63,6 +66,7 @@ class MainActivity : ComponentActivity() {
                         onStart = ::start,
                         onClip = ::startClip,
                         onShare = ::share,
+                        nudge = nudgeUi(),
                     )
                 }
             }
@@ -116,6 +120,46 @@ class MainActivity : ComponentActivity() {
     private fun stop() {
         queue = null; revealed = false
         save()
+    }
+
+    /** Bumped to redraw the reminder card after a change made outside Compose state. */
+    private var nudgeTick by mutableIntStateOf(0)
+
+    private fun nudgeUi(): NudgeUi {
+        nudgeTick // read, so a change redraws the card
+        val a = Nudge.today(this)
+        return NudgeUi(
+            a.title, a.detail, a.doneWhen, a.openLabel,
+            done = Store.today() in progress.outsideDays,
+            time = Nudge.time(this).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")),
+            on = Nudge.enabled(this),
+            canNotify = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED,
+            onOpen = { runCatching { startActivity(Nudge.openIntent(a)) } },
+            onDone = { Nudge.markDone(this); progress = Store.load(this) },
+            onSwap = { Nudge.swap(this); nudgeTick++ },
+            onTime = {
+                val t = Nudge.time(this)
+                android.app.TimePickerDialog(this, { _, h, m -> Nudge.setTime(this, h, m); nudgeTick++ }, t.hour, t.minute, false).show()
+            },
+            onToggle = {
+                Nudge.setEnabled(this, !Nudge.enabled(this)); nudgeTick++
+                if (Nudge.enabled(this)) askNotify()
+            },
+            onAllow = ::askNotify,
+        )
+    }
+
+    private fun askNotify() {
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A Done tapped in the notification while away, or the notification permission just answered.
+        progress = Store.load(this)
+        nudgeTick++
     }
 
     /** Writes the progress file and opens Android's share sheet (pick the Claude app). */

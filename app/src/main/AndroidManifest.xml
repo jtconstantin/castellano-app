@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The daily practice reminder: a quiet notification, and setting it again after a restart. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Text-to-speech engines are other apps; Android 11+ needs this to find them. -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -35,6 +39,13 @@
         <receiver android:name=".data.ThemeReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="com.retrolauncher.action.THEME" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name=".nudge.NudgeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

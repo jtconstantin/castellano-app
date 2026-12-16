@@ -90,5 +90,11 @@ class PlanTest {
         assertEquals(1, p.cards[c.id]!!.misses)
     }
 
+    @Test fun outsidePracticeFillsTheWeekButNotTheSession() {
+        val p = Progress(outsideDays = setOf(today))
+        assertEquals(true, Plan.week(p, today)[2])
+        assertTrue(Today.of(p, today) is Today.Ready)
+    }
+
     @Test fun deckIdsAreUnique() = assertEquals(Deck.cards.size, Deck.cards.map { it.id }.toSet().size)
 }

@@ -6,6 +6,8 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 /** Saves [Progress] in one small prefs file. The app and the widget both read it. */
+private fun Progress.lastDoneOrToday() = maxOf(lastDone ?: 0L, outsideDays.maxOrNull() ?: 0L)
+
 object Store {
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences("progress", Context.MODE_PRIVATE)
 
@@ -21,7 +23,8 @@ object Store {
             }
         }.getOrDefault(emptyMap())
         val days = sp.getString("done", "")!!.split(',').mapNotNull { it.toLongOrNull() }.toSet()
-        return Progress(cards, days, sp.getLong("revealed", -1))
+        val outside = sp.getString("outside", "")!!.split(',').mapNotNull { it.toLongOrNull() }.toSet()
+        return Progress(cards, days, sp.getLong("revealed", -1), outside)
     }
 
     fun save(c: Context, p: Progress) {
@@ -31,6 +34,7 @@ object Store {
             putString("cards", o.toString())
             putString("done", p.doneDays.joinToString(","))
             putLong("revealed", p.revealedDay)
+            putString("outside", p.outsideDays.filter { it > p.lastDoneOrToday() - 60 }.joinToString(","))
         }
     }
 }

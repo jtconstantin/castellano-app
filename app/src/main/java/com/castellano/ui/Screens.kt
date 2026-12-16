@@ -43,6 +43,7 @@ fun HomeScreen(
     onStart: () -> Unit,
     onClip: () -> Unit,
     onShare: () -> Unit = {},
+    nudge: NudgeUi? = null,
 ) {
     val t = Today.of(p, today)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -78,12 +79,13 @@ fun HomeScreen(
                 Today.Done -> DoneBody(onClip)
             }
         }
+        if (nudge != null) NudgeCard(nudge)
         Column {
             Link("Share progress", onShare)
             BasicText("Send it to your Claude project to get new cards built around what you miss.", style = T.small)
         }
         BasicText(
-            "Fonts: Jersey 10 and IBM Plex Sans, under the SIL Open Font License.",
+            "Fonts: Jersey 10, VT323, Micro 5, Handjet, W95FA, IBM Plex and Atkinson Hyperlegible, all under the SIL Open Font License.",
             style = T.small.copy(color = C.dim),
         )
     }
@@ -186,5 +188,55 @@ fun DoneScreen(cards: Int, onClip: () -> Unit, onClose: () -> Unit) {
             BasicText("$cards card${if (cards == 1) "" else "s"} today. The app picks what comes back and when.", style = T.small)
         }
         BigButton("Close", null, onClick = onClose)
+    }
+}
+
+/** What the "away from the app" card needs. Kept apart from Android so screenshots can fake it. */
+class NudgeUi(
+    val title: String,
+    val detail: String,
+    val doneWhen: String,
+    val openLabel: String,
+    val done: Boolean,
+    val time: String,
+    val on: Boolean,
+    val canNotify: Boolean,
+    val onOpen: () -> Unit,
+    val onDone: () -> Unit,
+    val onSwap: () -> Unit,
+    val onTime: () -> Unit,
+    val onToggle: () -> Unit,
+    val onAllow: () -> Unit,
+)
+
+/** Today's practice idea away from the app: a podcast or an Argentine episode, taking turns. */
+@Composable
+private fun NudgeCard(n: NudgeUi) {
+    Pane(Modifier.fillMaxWidth(), bar = { BasicText("Away from the app", Modifier.weight(1f), style = T.bar) }) {
+        if (n.done) {
+            BasicText("Done for today. It fills today's square.", style = T.body)
+            Spacer(Modifier.height(6.dp))
+        } else {
+            BasicText(n.title, style = T.cue)
+            Spacer(Modifier.height(4.dp))
+            BasicText(n.detail, style = T.small)
+            BasicText("${n.doneWhen} counts.", style = T.small)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuietButton("Done", Modifier.weight(1f), n.onDone)
+                BigButton("Open", null, Modifier.weight(1f), n.onOpen)
+            }
+            Link("Swap for the other one", n.onSwap)
+        }
+        when {
+            !n.on -> Link("Turn on the daily reminder", n.onToggle)
+            !n.canNotify -> Link("Allow notifications for the reminder", n.onAllow)
+            else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText("Reminder at ${n.time}.", Modifier.weight(1f), style = T.small)
+                Link("Change", n.onTime)
+                Spacer(Modifier.size(16.dp))
+                Link("Off", n.onToggle)
+            }
+        }
     }
 }
