@@ -79,5 +79,18 @@ class ScreenshotTest {
         shot("widget-4-back", 360, 175, SpanishWidget.big(ctx, back, today))
         shot("widget-5-small-ready", 170, 80, SpanishWidget.small(ctx, ready, today))
         shot("widget-5-small-done", 170, 80, SpanishWidget.small(ctx, done, today))
+        // The launcher's Pinstripe theme (gray boxes, sage desk) with VT323 headings.
+        val pin = com.castellano.data.Look(
+            header = 0xFFD8D8D8.toInt(), headerText = 0xFF1E1E1E.toInt(), headerDim = 0xFF505050.toInt(),
+            pane = 0xFFD8D8D8.toInt(), desk = 0xFF78BAAC.toInt(), ink = 0xFF1E1E1E.toInt(), dim = 0xFF404040.toInt(),
+            accent = 0xFF1E1E1E.toInt(), outline = 0xFF1E1E1E.toInt(), headFont = "VT323", bodyFont = "IBM Plex Mono",
+        )
+        shot("widget-6-pinstripe", 360, 175, SpanishWidget.big(ctx, ready, today, pin))
+        val dracula = com.castellano.data.Look(
+            header = 0xFF44475A.toInt(), headerText = 0xFFF8F8F2.toInt(), headerDim = 0xFFFFA8DA.toInt(),
+            pane = 0xFF282A36.toInt(), desk = 0xFF1E1F29.toInt(), ink = 0xFFF8F8F2.toInt(), dim = 0xFFBD93F9.toInt(),
+            accent = 0xFFFF79C6.toInt(), outline = 0xFF44475A.toInt(), headFont = "W95FA",
+        )
+        shot("widget-7-dracula", 360, 175, SpanishWidget.big(ctx, done, today, dracula))
     }
 }

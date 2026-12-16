@@ -92,8 +92,8 @@ fun HomeScreen(
 @Composable
 private fun DoneBody(onClip: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).background(C.accent), contentAlignment = Alignment.Center) {
-            BasicText("✓", style = T.button.copy(color = C.pane))
+        Box(Modifier.size(52.dp).background(C.button), contentAlignment = Alignment.Center) {
+            BasicText("✓", style = T.button)
         }
         Spacer(Modifier.size(14.dp))
         Column {

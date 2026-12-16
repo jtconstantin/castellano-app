@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         speech = Speech(this)
         progress = Store.load(this)
+        com.castellano.data.Look.load(this)
         handle(intent)
         setContent {
             val q = queue

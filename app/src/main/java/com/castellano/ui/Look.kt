@@ -28,39 +28,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.castellano.R
 
-/** The retro launcher's Olive theme and fonts, so the app and its widget match the home screen. */
+/**
+ * Colours and fonts from the launcher's theme (data/Look.kt), Olive until it shares one.
+ * Getters over snapshot state, so every screen recolours as soon as the theme arrives.
+ */
 object C {
-    val header = Color(0xFF353F27)
-    val headerText = Color(0xFFF2EBD3)
-    val headerDim = Color(0xFFC7CDB0)
-    val pane = Color(0xFFF4EED3)
-    val desk = Color(0xFFD2BE98)
-    val ink = Color(0xFF2B2117)
-    val dim = Color(0xFF4F4130)
-    val accent = Color(0xFF4E6B2E)
-    val weekOn = Color(0xFFB9D08A)
+    private val l get() = com.castellano.data.Look.current.value
+    val header get() = Color(l.header)
+    val headerText get() = Color(l.headerText)
+    val headerDim get() = Color(l.headerDim)
+    val pane get() = Color(l.pane)
+    val desk get() = Color(l.desk)
+    val ink get() = Color(l.ink)
+    val dim get() = Color(l.dim)
+    val outline get() = Color(l.outline)
+    val accent get() = Color(l.accentText)
+    val button get() = Color(l.buttonFill)
+    val buttonText get() = Color(l.buttonText)
+    val weekOn get() = headerText
 }
 
 object T {
-    private val jersey = FontFamily(Font(R.font.jersey10))
-    private val plex = FontFamily(Font(R.font.plex_sans, FontWeight.Normal), Font(R.font.plex_sans, FontWeight.SemiBold))
-    val bar = TextStyle(fontFamily = jersey, fontSize = 24.sp, color = C.headerText)
-    val big = TextStyle(fontFamily = jersey, fontSize = 48.sp, lineHeight = 46.sp, color = C.ink)
-    val button = TextStyle(fontFamily = jersey, fontSize = 28.sp, color = C.pane)
-    val body = TextStyle(fontFamily = plex, fontSize = 18.sp, lineHeight = 25.sp, color = C.ink)
-    val cue = TextStyle(fontFamily = plex, fontSize = 24.sp, lineHeight = 31.sp, color = C.ink)
-    val small = TextStyle(fontFamily = plex, fontSize = 15.sp, lineHeight = 21.sp, color = C.dim)
-    val link = TextStyle(fontFamily = plex, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = C.accent, textDecoration = TextDecoration.Underline)
+    private val l get() = com.castellano.data.Look.current.value
+    private val head get() = FontFamily(Font(l.headRes))
+    private val text get() = FontFamily(Font(l.bodyRes, FontWeight.Normal), Font(l.bodyRes, FontWeight.SemiBold))
+    val bar get() = TextStyle(fontFamily = head, fontSize = 24.sp, color = C.headerText)
+    val big get() = TextStyle(fontFamily = head, fontSize = 48.sp, lineHeight = 46.sp, color = C.ink)
+    val button get() = TextStyle(fontFamily = head, fontSize = 28.sp, color = C.buttonText)
+    val body get() = TextStyle(fontFamily = text, fontSize = 18.sp, lineHeight = 25.sp, color = C.ink)
+    val cue get() = TextStyle(fontFamily = text, fontSize = 24.sp, lineHeight = 31.sp, color = C.ink)
+    val small get() = TextStyle(fontFamily = text, fontSize = 15.sp, lineHeight = 21.sp, color = C.dim)
+    val link get() = TextStyle(fontFamily = text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = C.accent, textDecoration = TextDecoration.Underline)
 }
 
 /** A cream box with a dark bar on top and a hard shadow, like the launcher's panes. */
 @Composable
 fun Pane(modifier: Modifier = Modifier, fill: Boolean = false, bar: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(modifier) {
-        Box(Modifier.matchParentSize().offset(4.dp, 4.dp).background(C.header))
-        Column(Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier).background(C.pane).border(2.dp, C.header)) {
+        Box(Modifier.matchParentSize().offset(4.dp, 4.dp).background(C.outline))
+        Column(Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier).background(C.pane).border(2.dp, C.outline)) {
             Row(
                 Modifier.fillMaxWidth().background(C.header).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -90,12 +97,12 @@ fun WeekSquares(week: List<Boolean>, todayIndex: Int) {
 @Composable
 fun BigButton(title: String, detail: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).background(C.accent)
+        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).background(C.button)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(title, Modifier.weight(1f), style = T.button)
-        if (detail != null) BasicText(detail, style = T.small.copy(color = C.pane))
+        if (detail != null) BasicText(detail, style = T.small.copy(color = C.buttonText))
     }
 }
 
@@ -103,7 +110,7 @@ fun BigButton(title: String, detail: String?, modifier: Modifier = Modifier, onC
 @Composable
 fun QuietButton(title: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.defaultMinSize(minHeight = 56.dp).border(2.dp, C.header).background(C.pane)
+        modifier.defaultMinSize(minHeight = 56.dp).border(2.dp, C.outline).background(C.pane)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) { BasicText(title, style = T.button.copy(color = C.ink)) }

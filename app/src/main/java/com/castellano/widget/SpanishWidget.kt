@@ -15,6 +15,7 @@ import android.widget.RemoteViews
 import com.castellano.MainActivity
 import com.castellano.R
 import com.castellano.data.Plan
+import com.castellano.data.Look
 import com.castellano.data.Progress
 import com.castellano.data.Speech
 import com.castellano.data.Store
@@ -68,48 +69,67 @@ class SpanishWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, SpanishWidget::class.java))
             if (ids.isNotEmpty()) {
-                val views = views(context, Store.load(context), Store.today())
+                val views = views(context, Store.load(context), Store.today(), Look.load(context))
                 ids.forEach { manager.updateAppWidget(it, views) }
             }
             scheduleMidnight(context)
         }
 
         /** Both sizes at once; Android shows the biggest one that fits the widget's space. */
-        fun views(context: Context, p: Progress, today: Long): RemoteViews =
-            RemoteViews(mapOf(SizeF(100f, 40f) to small(context, p, today), SizeF(220f, 100f) to big(context, p, today)))
+        fun views(context: Context, p: Progress, today: Long, look: Look): RemoteViews =
+            RemoteViews(mapOf(SizeF(100f, 40f) to small(context, p, today, look), SizeF(220f, 100f) to big(context, p, today, look)))
 
-        fun big(context: Context, p: Progress, today: Long): RemoteViews {
+        fun big(context: Context, p: Progress, today: Long, look: Look = Look.load(context)): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_big)
+            frame(v, look, R.id.body)
+            v.setInt(R.id.bar, "setBackgroundColor", look.header)
+            v.setImageViewBitmap(R.id.title, Lettering.draw(context, "Castellano", look.headRes, 20f, look.headerText))
+            v.setTextColor(R.id.week_text, look.headerDim)
+            v.setTextColor(R.id.listen, look.accentText)
+            v.setTextColor(R.id.hint, look.dim)
+            v.setTextColor(R.id.done_sub, look.dim)
+            v.setTextColor(R.id.more, look.accentText)
+            v.setInt(R.id.go, "setBackgroundColor", look.buttonFill)
+            v.setTextColor(R.id.go_sub, look.buttonText)
+            v.setInt(R.id.tick, "setBackgroundColor", look.buttonFill)
+            v.setInt(R.id.tick, "setColorFilter", look.buttonText)
+
             val week = Plan.week(p, today)
             val todayIndex = LocalDate.ofEpochDay(today).dayOfWeek.value - 1
-            squares.forEachIndexed { i, id ->
-                v.setImageViewResource(id, when {
-                    week[i] -> R.drawable.sq_on
-                    i == todayIndex -> R.drawable.sq_today
-                    else -> R.drawable.sq_off
-                })
+            // Each square is a 2dp ring (outer colour) around a middle: the bar colour when empty,
+            // filled in when you practised that day. Today's ring is brighter.
+            squares.forEachIndexed { i, (ring, middle) ->
+                val edge = if (week[i] || i == todayIndex) look.headerText else look.headerDim
+                v.setInt(ring, "setBackgroundColor", edge)
+                v.setInt(middle, "setBackgroundColor", if (week[i]) edge else look.header)
             }
             v.setTextViewText(R.id.week_text, Plan.weekText(p, today))
             v.setContentDescription(R.id.week_text, "${week.count { it }} days this week. ${Plan.weekText(p, today)}")
+
+            fun word(text: String) = v.setImageViewBitmap(R.id.word, Lettering.draw(context, text, look.headRes, 34f, look.ink))
+            fun button(text: String) = v.setImageViewBitmap(R.id.go_title, Lettering.draw(context, text, look.headRes, 24f, look.buttonText))
 
             when (val t = Today.of(p, today)) {
                 is Today.Done -> {
                     v.setViewVisibility(R.id.ready_group, View.GONE)
                     v.setViewVisibility(R.id.done_group, View.VISIBLE)
+                    v.setImageViewBitmap(R.id.done_title, Lettering.draw(context, "Listo por hoy", look.headRes, 28f, look.ink))
                     v.setOnClickPendingIntent(R.id.more, open(context, ExtraClip, 2))
                     v.setOnClickPendingIntent(R.id.done_group, open(context, null, 3))
                 }
                 is Today.Back -> {
-                    v.setTextViewText(R.id.word, "¡Volviste!")
+                    word("¡Volviste!")
+                    v.setContentDescription(R.id.word, "Volviste. Welcome back.")
                     v.setViewVisibility(R.id.listen, View.GONE)
                     v.setTextViewText(R.id.hint, "No catching up. A short warm-up with words you know.")
-                    v.setTextViewText(R.id.go_title, "Arrancar")
+                    button("Arrancar")
+                    v.setContentDescription(R.id.go, "Arrancar, ${t.session.summary}")
                     v.setTextViewText(R.id.go_sub, t.session.summary)
                     v.setOnClickPendingIntent(R.id.go, open(context, ExtraStart, 1))
                 }
                 is Today.Ready -> {
                     val w = t.word
-                    v.setTextViewText(R.id.word, w.word)
+                    word(w.word)
                     v.setTextViewText(R.id.listen, SpannableString("listen").apply { setSpan(UnderlineSpan(), 0, length, 0) })
                     v.setContentDescription(R.id.listen, "Listen to ${w.word}")
                     v.setTextViewText(
@@ -124,7 +144,8 @@ class SpanishWidget : AppWidgetProvider() {
                         R.id.listen,
                         broadcast(context, ActionListen, 12) { putExtra(ExtraText, "${w.word}. ${w.example}") },
                     )
-                    v.setTextViewText(R.id.go_title, "Empezar")
+                    button("Empezar")
+                    v.setContentDescription(R.id.go, "Empezar, ${t.session.summary}")
                     v.setTextViewText(R.id.go_sub, t.session.summary)
                     v.setOnClickPendingIntent(R.id.go, open(context, ExtraStart, 1))
                 }
@@ -132,29 +153,45 @@ class SpanishWidget : AppWidgetProvider() {
             return v
         }
 
-        fun small(context: Context, p: Progress, today: Long): RemoteViews {
+        fun small(context: Context, p: Progress, today: Long, look: Look = Look.load(context)): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_small)
+            frame(v, look, R.id.done_group)
+            v.setInt(R.id.go, "setBackgroundColor", look.buttonFill)
+            v.setTextColor(R.id.go_sub, look.buttonText)
+            v.setInt(R.id.tick, "setBackgroundColor", look.buttonFill)
+            v.setInt(R.id.tick, "setColorFilter", look.buttonText)
+            fun button(text: String) = v.setImageViewBitmap(R.id.go_title, Lettering.draw(context, text, look.headRes, 24f, look.buttonText))
             when (val t = Today.of(p, today)) {
                 is Today.Done -> {
                     v.setViewVisibility(R.id.go, View.GONE)
                     v.setViewVisibility(R.id.done_group, View.VISIBLE)
+                    v.setImageViewBitmap(R.id.done_title, Lettering.draw(context, "Listo", look.headRes, 26f, look.ink))
                     v.setOnClickPendingIntent(R.id.done_group, open(context, null, 3))
                 }
                 is Today.Back -> {
-                    v.setTextViewText(R.id.go_title, "Arrancar")
+                    button("Arrancar")
                     v.setTextViewText(R.id.go_sub, "${t.session.minutes} min")
+                    v.setContentDescription(R.id.go, "Arrancar, ${t.session.minutes} minutes")
                     v.setOnClickPendingIntent(R.id.go, open(context, ExtraStart, 1))
                 }
                 is Today.Ready -> {
-                    v.setTextViewText(R.id.go_title, "Empezar")
+                    button("Empezar")
                     v.setTextViewText(R.id.go_sub, "${t.session.minutes} min")
+                    v.setContentDescription(R.id.go, "Empezar, ${t.session.minutes} minutes")
                     v.setOnClickPendingIntent(R.id.go, open(context, ExtraStart, 1))
                 }
             }
             return v
         }
 
-        private val squares = intArrayOf(R.id.sq0, R.id.sq1, R.id.sq2, R.id.sq3, R.id.sq4, R.id.sq5, R.id.sq6)
+        /** The box, its 2dp outline and the hard shadow, in the theme's colours. */
+        private fun frame(v: RemoteViews, look: Look, body: Int) {
+            v.setInt(R.id.shadow, "setBackgroundColor", look.outline)
+            v.setInt(R.id.outline, "setBackgroundColor", look.outline)
+            v.setInt(body, "setBackgroundColor", look.pane)
+        }
+
+        private val squares = listOf(R.id.sq0 to R.id.sq0i, R.id.sq1 to R.id.sq1i, R.id.sq2 to R.id.sq2i, R.id.sq3 to R.id.sq3i, R.id.sq4 to R.id.sq4i, R.id.sq5 to R.id.sq5i, R.id.sq6 to R.id.sq6i)
 
         private fun open(context: Context, extra: String?, code: Int): PendingIntent {
             val i = Intent(context, MainActivity::class.java)
