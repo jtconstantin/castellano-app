@@ -52,9 +52,10 @@ class ScreenshotTest {
     @Test fun home() { compose.setContent { Desk { HomeScreen(ready, today, {}, {}, {}, {}) } }; save("app-home") }
     @Test fun homeRevealed() { compose.setContent { Desk { HomeScreen(ready.copy(revealedDay = today), today, {}, {}, {}, {}) } }; save("app-home-revealed") }
     @Test fun homeBack() { compose.setContent { Desk { HomeScreen(back, today, {}, {}, {}, {}) } }; save("app-home-back") }
-    @Test fun cardFront() { compose.setContent { Desk { CardScreen(Deck.cards[1], 2, 5, false, {}, {}, {}, {}) } }; save("app-card") }
-    @Test fun cardBack() { compose.setContent { Desk { CardScreen(Deck.cards[10], 3, 5, true, {}, {}, {}, {}) } }; save("app-card-answer") }
-    @Test fun clip() { compose.setContent { Desk { CardScreen(Deck.cards.first { it.isClip }, 5, 5, true, {}, {}, {}, {}) } }; save("app-clip") }
+    @Test fun learnCard() { compose.setContent { Desk { CardScreen(Deck.cards[1], true, 1, 9, false, {}, {}, {}, {}) } }; save("app-learn") }
+    @Test fun cardFront() { compose.setContent { Desk { CardScreen(Deck.cards[1], false, 2, 5, false, {}, {}, {}, {}) } }; save("app-card") }
+    @Test fun cardBack() { compose.setContent { Desk { CardScreen(Deck.cards[10], false, 3, 5, true, {}, {}, {}, {}) } }; save("app-card-answer") }
+    @Test fun clip() { compose.setContent { Desk { CardScreen(Deck.cards.first { it.isClip }, false, 5, 5, true, {}, {}, {}, {}) } }; save("app-clip") }
     @Test fun doneScreen() { compose.setContent { Desk { DoneScreen(5, {}, {}) } }; save("app-done") }
 
     /** The widget's RemoteViews, inflated and drawn the way a launcher would. */

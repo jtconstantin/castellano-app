@@ -42,6 +42,7 @@ fun HomeScreen(
     onListen: (String) -> Unit,
     onStart: () -> Unit,
     onClip: () -> Unit,
+    onShare: () -> Unit = {},
 ) {
     val t = Today.of(p, today)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -77,6 +78,10 @@ fun HomeScreen(
                 Today.Done -> DoneBody(onClip)
             }
         }
+        Column {
+            Link("Share progress", onShare)
+            BasicText("Send it to your Claude project to get new cards built around what you miss.", style = T.small)
+        }
         BasicText(
             "Fonts: Jersey 10 and IBM Plex Sans, under the SIL Open Font License.",
             style = T.small.copy(color = C.dim),
@@ -107,6 +112,7 @@ private fun DoneBody(onClip: () -> Unit) {
 @Composable
 fun CardScreen(
     card: Card,
+    learn: Boolean = false,
     number: Int,
     total: Int,
     revealed: Boolean,
@@ -122,6 +128,19 @@ fun CardScreen(
             Spacer(Modifier.size(16.dp))
             BasicText("Stop", Modifier.clickable(role = Role.Button, onClick = onStop).padding(4.dp), style = T.bar.copy(fontSize = T.bar.fontSize * 0.85f))
         }) {
+            if (learn) {
+                // First meeting: the answer is right there. Nothing to get wrong yet.
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BasicText("New", style = T.small)
+                    BasicText(card.spanish, style = T.big.copy(fontSize = T.big.fontSize * 0.85f))
+                    BasicText(if (card.isClip) card.back else card.front, style = T.body)
+                    Link("listen") { onListen(card.spanish) }
+                    if (card.note.isNotEmpty()) BasicText(card.note, style = T.small)
+                    Spacer(Modifier.height(4.dp))
+                    BasicText("Say it out loud once. You'll get a quick quiz on it at the end.", style = T.small)
+                }
+                return@Pane
+            }
             Column(
                 Modifier.fillMaxWidth().weight(1f, fill = false)
                     .clickable(enabled = !revealed, role = Role.Button, onClickLabel = "Check the answer", onClick = onReveal),
@@ -145,7 +164,9 @@ fun CardScreen(
                 }
             }
         }
-        if (revealed) {
+        if (learn) {
+            BigButton("Next", null) { onGrade(true) }
+        } else if (revealed) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 QuietButton("Not yet", Modifier.weight(1f)) { onGrade(false) }
                 BigButton("Got it", null, Modifier.weight(1f)) { onGrade(true) }

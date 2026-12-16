@@ -46,11 +46,11 @@ class PlanTest {
     @Test fun gradingMovesBoxesAndAMissGoesBackToToday() {
         val c = Deck.cards.first()
         val once = Plan.grade(Progress(), c, true, today)
-        assertEquals(CardState(1, today + 1), once.cards[c.id])
+        assertEquals(CardState(1, today + 1, 1, 0), once.cards[c.id])
         val twice = Plan.grade(once, c, true, today + 1)
-        assertEquals(CardState(2, today + 4), twice.cards[c.id])
+        assertEquals(CardState(2, today + 4, 2, 0), twice.cards[c.id])
         val miss = Plan.grade(twice, c, false, today + 4)
-        assertEquals(CardState(0, today + 4), miss.cards[c.id])
+        assertEquals(CardState(0, today + 4, 3, 1), miss.cards[c.id])
     }
 
     @Test fun weekGoalNotStreak() {
@@ -68,6 +68,26 @@ class PlanTest {
         assertEquals(Deck.wordFor(today), ready.word)
         assertFalse(ready.revealed)
         assertTrue((Today.of(Progress(revealedDay = today), today) as Today.Ready).revealed)
+    }
+
+    @Test fun newCardsAreShownBeforeTheyAreQuizzed() {
+        val p = Progress()
+        val steps = Plan.steps(p, Plan.session(p, today).cards)
+        val fresh = steps.filter { it.learn }.map { it.card }
+        assertEquals(Plan.MaxNew, fresh.size)
+        fresh.forEach { c ->
+            val learnAt = steps.indexOfFirst { it.card == c && it.learn }
+            val quizAt = steps.indexOfFirst { it.card == c && !it.learn }
+            assertTrue("${c.id} quizzed after meeting it", quizAt > learnAt + 1)
+        }
+        assertTrue(steps.none { it.learn && it.card.isClip })
+    }
+
+    @Test fun missesAreCounted() {
+        val c = Deck.cards.first()
+        val p = Plan.grade(Plan.grade(Progress(), c, false, today), c, true, today)
+        assertEquals(2, p.cards[c.id]!!.seen)
+        assertEquals(1, p.cards[c.id]!!.misses)
     }
 
     @Test fun deckIdsAreUnique() = assertEquals(Deck.cards.size, Deck.cards.map { it.id }.toSet().size)

@@ -4,7 +4,10 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 /** Where one card is in the spaced review: its box (0 to 5) and the day it's due again. */
-data class CardState(val box: Int, val due: Long)
+data class CardState(val box: Int, val due: Long, val seen: Int = 0, val misses: Int = 0)
+
+/** One screen in a session: meeting a new card for the first time, or being quizzed on it. */
+data class Step(val card: Card, val learn: Boolean)
 
 /** Everything the app remembers. Days are epoch days (LocalDate.toEpochDay). */
 data class Progress(
@@ -91,8 +94,21 @@ object Plan {
     }
 
     fun grade(p: Progress, card: Card, gotIt: Boolean, today: Long): Progress {
-        val box = if (gotIt) minOf((p.cards[card.id]?.box ?: 0) + 1, gaps.size - 1) else 0
-        return p.copy(cards = p.cards + (card.id to CardState(box, today + gaps[box])))
+        val old = p.cards[card.id]
+        val box = if (gotIt) minOf((old?.box ?: 0) + 1, gaps.size - 1) else 0
+        val state = CardState(box, today + gaps[box], (old?.seen ?: 0) + 1, (old?.misses ?: 0) + if (gotIt) 0 else 1)
+        return p.copy(cards = p.cards + (card.id to state))
+    }
+
+    /**
+     * The screens for a session. A card you've never seen is shown first with its answer
+     * ("meet it"), and quizzed at the end of the session, after a few other cards, so the
+     * quiz is a real recall and not a copy of what's still on screen. Clips need no intro:
+     * hearing first and checking after is the exercise.
+     */
+    fun steps(p: Progress, cards: List<Card>): List<Step> {
+        val fresh = cards.filter { !it.isClip && it.id !in p.cards }
+        return cards.map { Step(it, learn = it in fresh) } + fresh.map { Step(it, learn = false) }
     }
 
     fun finish(p: Progress, today: Long): Progress =

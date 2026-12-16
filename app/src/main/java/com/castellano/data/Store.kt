@@ -17,7 +17,7 @@ object Store {
             val o = JSONObject(sp.getString("cards", "{}")!!)
             o.keys().asSequence().associateWith { k ->
                 val v = o.getJSONObject(k)
-                CardState(v.getInt("b"), v.getLong("d"))
+                CardState(v.getInt("b"), v.getLong("d"), v.optInt("s"), v.optInt("m"))
             }
         }.getOrDefault(emptyMap())
         val days = sp.getString("done", "")!!.split(',').mapNotNull { it.toLongOrNull() }.toSet()
@@ -26,7 +26,7 @@ object Store {
 
     fun save(c: Context, p: Progress) {
         val o = JSONObject()
-        p.cards.forEach { (k, v) -> o.put(k, JSONObject().put("b", v.box).put("d", v.due)) }
+        p.cards.forEach { (k, v) -> o.put(k, JSONObject().put("b", v.box).put("d", v.due).put("s", v.seen).put("m", v.misses)) }
         sp(c).edit {
             putString("cards", o.toString())
             putString("done", p.doneDays.joinToString(","))
