@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 4 by 2 widget. One layout for all states; the code shows the ready or the done group. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_box"
+    android:paddingStart="2dp" android:paddingTop="2dp" android:paddingEnd="6dp" android:paddingBottom="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:background="@color/header"
+        android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="4dp" android:paddingBottom="5dp">
+        <TextView android:id="@+id/title"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="@string/app_name" android:fontFamily="@font/jersey10"
+            android:textSize="22sp" android:textColor="@color/header_text" android:maxLines="1" />
+            <ImageView android:id="@+id/sq0" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/sq_off" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/sq1" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/sq_off" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/sq2" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/sq_off" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/sq3" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/sq_off" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/sq4" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/sq_off" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/sq5" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/sq_off" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/sq6" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/sq_off" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/week_text"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="8dp" android:fontFamily="@font/plex_sans"
+            android:textSize="13sp" android:textColor="@color/header_dim" android:maxLines="1" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/ready_group"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="8dp" android:paddingBottom="10dp">
+        <LinearLayout android:id="@+id/word_row"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:baselineAligned="true">
+            <TextView android:id="@+id/word"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFamily="@font/jersey10" android:textSize="34sp" android:textColor="@color/ink"
+                android:includeFontPadding="false" android:maxLines="1" />
+            <TextView android:id="@+id/listen"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:padding="4dp"
+                android:fontFamily="@font/plex_sans" android:textStyle="bold"
+                android:textSize="14sp" android:textColor="@color/accent" android:text="listen" />
+        </LinearLayout>
+        <TextView android:id="@+id/hint"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:layout_marginTop="0dp" android:fontFamily="@font/plex_sans"
+            android:textSize="13sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/dim" android:maxLines="3" android:ellipsize="end" />
+        <LinearLayout android:id="@+id/go"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:orientation="horizontal" android:gravity="center_vertical"
+            android:background="@color/accent" android:paddingStart="12dp" android:paddingEnd="12dp"
+            android:paddingTop="5dp" android:paddingBottom="6dp">
+            <TextView android:id="@+id/go_title"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:fontFamily="@font/jersey10" android:textSize="26sp" android:textColor="@color/pane"
+                android:includeFontPadding="false" />
+            <TextView android:id="@+id/go_sub"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFamily="@font/plex_sans" android:textSize="13sp" android:textColor="@color/pane" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/done_group"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="12dp" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:layout_width="44dp" android:layout_height="44dp"
+                android:src="@drawable/check_box" android:importantForAccessibility="no" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Listo por hoy" android:fontFamily="@font/jersey10"
+                    android:textSize="34sp" android:textColor="@color/ink" android:includeFontPadding="false" />
+                <TextView android:id="@+id/done_sub"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:fontFamily="@font/plex_sans" android:textSize="14sp" android:textColor="@color/dim"
+                    android:text="Done. Nos vemos mañana." />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/more"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" android:paddingTop="6dp" android:paddingBottom="6dp"
+            android:fontFamily="@font/plex_sans" android:textStyle="bold" android:textSize="14sp"
+            android:textColor="@color/accent" android:text="Want one more clip? Tap here, 1 min" />
+    </LinearLayout>
+</LinearLayout>

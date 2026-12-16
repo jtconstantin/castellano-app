@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4 by 2 by default; shrinks to 2 by 1 (just the button). Updates come from the app and a
+     midnight alarm, so the 3 hour period is only a backup. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="10800000"
+    android:initialLayout="@layout/widget_big"
+    android:previewLayout="@layout/widget_big"
+    android:description="@string/widget_about"
+    android:widgetCategory="home_screen" />

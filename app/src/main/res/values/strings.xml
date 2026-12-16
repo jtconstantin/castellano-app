@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Castellano</string>
+    <string name="widget_name">Castellano</string>
+    <string name="widget_about">Your 3 minutes of Spanish and a word of the day</string>
+</resources>

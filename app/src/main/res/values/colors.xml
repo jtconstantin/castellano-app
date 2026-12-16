@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The retro launcher's Olive theme, so the widget sits well on Jared's home screen. -->
+<resources>
+    <color name="header">#FF353F27</color>
+    <color name="header_text">#FFF2EBD3</color>
+    <color name="header_dim">#FFC7CDB0</color>
+    <color name="pane">#FFF4EED3</color>
+    <color name="desk">#FFD2BE98</color>
+    <color name="ink">#FF2B2117</color>
+    <color name="dim">#FF4F4130</color>
+    <color name="accent">#FF4E6B2E</color>
+    <color name="week_on">#FFB9D08A</color>
+</resources>

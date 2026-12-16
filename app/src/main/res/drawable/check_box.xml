@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A green square with a white tick, for "done for today". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/accent" android:pathData="M0,0h24v24h-24z" />
+    <path android:strokeColor="@color/pane" android:strokeWidth="2.6" android:fillColor="#00000000" android:pathData="M5.5,12.5 L10,17 L18.5,7.5" />
+</vector>
