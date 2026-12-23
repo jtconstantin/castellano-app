@@ -50,6 +50,6 @@ On the retro launcher, turn on Settings > Home Screen > Left Half > Widget, then
 
 ## Build
 
-`./gradlew assembleDebug testDebugUnitTest`. Screenshots of every screen and widget state land in `app/build/screenshots/`.
+`./gradlew assembleDebug testDebugUnitTest`. Pushing a tag like `v0.3.0` does the same on GitHub and puts the APK on the Releases page. Screenshots of every screen and widget state land in `app/build/screenshots/`.
 
 Fonts: Jersey 10 and IBM Plex Sans, SIL Open Font License (see `licenses/`).
