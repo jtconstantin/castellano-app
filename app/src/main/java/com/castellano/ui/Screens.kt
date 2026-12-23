@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.castellano.data.Answer
 import com.castellano.data.Ask
@@ -95,7 +97,7 @@ fun HomeScreen(
                 Today.Done -> DoneBody(onClip)
             }
         }
-        PathCard(p, onPath)
+        PathCard(p, today, onPath)
         if (nudge != null) NudgeCard(nudge)
         Column {
             Link("Share progress", onShare)
@@ -126,7 +128,7 @@ private fun DoneBody(onClip: () -> Unit) {
 
 /** Where you are on the path, in three lines. */
 @Composable
-private fun PathCard(p: Progress, onPath: () -> Unit) {
+private fun PathCard(p: Progress, today: Long, onPath: () -> Unit) {
     val now = p.path.cleared
     Pane(Modifier.fillMaxWidth(), bar = {
         BasicText("Your path", Modifier.weight(1f), style = T.bar)
@@ -142,7 +144,7 @@ private fun PathCard(p: Progress, onPath: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             BasicText(
                 when {
-                    Program.checkIsReady(p) -> "Your next session starts with a short checkpoint."
+                    Program.checkIsReady(p) && !Plan.isWarmUp(p, today) -> "Your next session starts with a short checkpoint."
                     else -> "${Program.solid(p, now)} of ${Program.cards(now).size} cards solid."
                 },
                 style = T.small,
@@ -210,18 +212,23 @@ fun CardScreen(
     val writes = step.ask == Ask.Type || step.ask == Ask.Check
     val builds = step.ask == Ask.Build
     // Kept through folding and rotating. The number makes a second look at the same card start empty.
-    var typed by rememberSaveable(card.id, number) { mutableStateOf("") }
-    var picked by rememberSaveable(card.id, number) { mutableStateOf("") }
-    var hinted by rememberSaveable(card.id, number) { mutableStateOf(false) }
+    // Each is saved with the card it belongs to, so nothing old turns up in another card's answer.
+    val mine = "$today/$number/${card.id}:"
+    var typedFor by rememberSaveable { mutableStateOf(mine) }
+    var pickedFor by rememberSaveable { mutableStateOf(mine) }
+    var hintedFor by rememberSaveable { mutableStateOf("") }
+    val typed = if (typedFor.startsWith(mine)) typedFor.removePrefix(mine) else ""
+    val picked = if (pickedFor.startsWith(mine)) pickedFor.removePrefix(mine) else ""
+    val hinted = hintedFor == mine
     val tiles = if (builds) Answer.tiles(card, today) else emptyList()
     val chosen = picked.split(',').mapNotNull { it.toIntOrNull() }.filter { it in tiles.indices }
     val given = if (builds) chosen.joinToString(" ") { tiles[it] } else typed
     val marked = writes || builds
-    val verdict = if (marked) Answer.mark(given, card.spanish) else null
+    val verdict = if (marked) Answer.mark(given, card, builds) else null
 
     fun check() {
         // One letter off gets one more look before it counts.
-        if (writes && verdict == Verdict.Close && !hinted) hinted = true else onReveal()
+        if (writes && verdict == Verdict.Close && !hinted) hintedFor = mine else onReveal()
     }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -255,9 +262,9 @@ fun CardScreen(
                         if (step.again) BasicText("One more look", style = T.small)
                         BasicText(card.front, style = T.cue)
                         if (!revealed) when {
-                            builds -> BuildAnswer(tiles, chosen) { picked = it.joinToString(",") }
+                            builds -> BuildAnswer(tiles, chosen) { pickedFor = mine + it.joinToString(",") }
                             writes -> {
-                                WriteAnswer(typed) { typed = it }
+                                WriteAnswer(typed) { typedFor = mine + it }
                                 BasicText(if (hinted) "Nearly. One letter is off." else "Write it in Spanish. Accents are nice but not needed.", style = T.small)
                             }
                             else -> BasicText("Say it in Spanish, then tap to check.", style = T.small)
@@ -324,12 +331,22 @@ private fun WriteAnswer(text: String, onChange: (String) -> Unit) {
     BasicTextField(
         value = text,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().border(2.dp, C.outline).padding(12.dp),
+        modifier = Modifier.fillMaxWidth().border(2.dp, C.outline).padding(12.dp)
+            .semantics { contentDescription = "Your answer in Spanish" },
         textStyle = T.cue,
         // An English keyboard's autocorrect would turn half of this into other words.
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
         cursorBrush = SolidColor(C.ink),
     )
+}
+
+/** What came of "I know this already" when it didn't clear the stage. The day's session is still to come. */
+@Composable
+fun NewsScreen(news: String, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Pane(Modifier.fillMaxWidth(), bar = { BasicText("Your path", style = T.bar) }) { BasicText(news, style = T.body) }
+        BigButton("Back", null, onClick = onBack)
+    }
 }
 
 /** [news] is what a checkpoint did, in a sentence or two. */

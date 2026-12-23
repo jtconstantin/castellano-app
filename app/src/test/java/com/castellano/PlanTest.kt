@@ -146,9 +146,11 @@ class PlanTest {
     }
 
     @Test fun evenALotOfMissesNeverLeaveYouStuck() {
-        var stage = 0; var since = 0; var longest = 0
-        play(fourAWeek, some(60)) { p, _, _ ->
+        var stage = 0; var since = 0; var longest = 0; var quiet = 0
+        play(fourAWeek, some(50)) { p, _, steps ->
             if (p.path.cleared != stage) { stage = p.path.cleared; since = 0 }
+            quiet = if (steps.any { it.learn } || Program.fresh(p).isEmpty()) 0 else quiet + 1
+            assertTrue("$quiet sessions with new cards waiting", quiet <= 1)
             if (!Program.finished(p)) longest = maxOf(longest, ++since)
         }
         assertTrue("still on stage $stage", stage >= Program.stages.size)

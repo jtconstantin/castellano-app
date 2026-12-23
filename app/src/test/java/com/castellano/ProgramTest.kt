@@ -95,6 +95,8 @@ class ProgramTest {
         val not = Program.afterCheck(p, asked, ids(2, asked), today, skip = true)
         assertEquals(p.copy(path = PathState(cleared = 1, skipped = true)), not)
         assertFalse(Program.canSkip(not))
+        // Putting off a real checkpoint doesn't bring the skip back with the same sentences.
+        assertFalse(Program.canSkip(Progress(stageAt(3), path = PathState(wait = 1))))
     }
 
     @Test fun theLastStageEndsThePathWithoutBreakingSessions() {
@@ -139,6 +141,27 @@ class ProgramTest {
             assertEquals(Verdict.Right, Answer.mark(Answer.words(c.spanish).joinToString(" "), c.spanish))
             assertEquals(tiles, Answer.tiles(c, today))
             assertTrue(c.id, tiles.toMutableList().let { t -> Answer.words(c.spanish).all { t.remove(it) } })
+        }
+    }
+
+    @Test fun otherRightAnswersCount() {
+        fun mark(id: String, given: String) = Answer.mark(given, Deck.byId[id]!!)
+        assertEquals(Verdict.Right, mark("d-banar", "me voy a duchar"))
+        assertEquals(Verdict.Right, mark("vos-sos", "sos mi amigo"))
+        assertEquals(Verdict.Right, mark("se-cansado", "yo estoy cansado"))
+        assertEquals(Verdict.Right, mark("p-comi", "Comí pizza ayer"))
+        assertEquals(Verdict.Right, mark("g-noPuedo", "No puedo hoy"))
+        assertEquals(Verdict.Different, mark("w-queVos", "que vos iría"))
+        assertEquals(Verdict.Different, mark("n-toques", "no toques la"))
+        // Built from tiles, the order is the exercise.
+        assertEquals(Verdict.Accent, mark("s-cancha", "fuímos a la cancha"))
+        assertEquals(Verdict.Different, Answer.mark("cuanto cuesta", Deck.byId["f-sale"]!!, built = true))
+    }
+
+    @Test fun everyAlternativeBelongsToACardAndIsNotItsAnswer() {
+        assertEquals(emptySet<String>(), com.castellano.data.alsoRight.keys - Deck.byId.keys)
+        com.castellano.data.alsoRight.forEach { (id, list) ->
+            list.forEach { assertTrue("$id: $it", Answer.mark(it, Deck.byId[id]!!.spanish) != Verdict.Right) }
         }
     }
 }

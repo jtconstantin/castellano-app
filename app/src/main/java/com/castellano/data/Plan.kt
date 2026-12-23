@@ -76,7 +76,7 @@ object Plan {
     const val KeptForNew = 2
     const val KeptForOld = 3
     const val MaxTyped = 3
-    /** This many of the stage's own cards due means no new ones until they've thinned out. */
+    /** This many of the stage's own cards due means one new one a session instead of two. */
     const val BusyDay = 12
     const val WarmUpCards = 5
     const val MinCards = 5
@@ -120,8 +120,8 @@ object Plan {
         val fresh = Program.fresh(p)
         // A few from cleared stages, then the stage you're on, then whatever else is due.
         val (old, now) = due.partition { Program.stageOf(it) < p.path.cleared }
-        // New cards pause only while this stage's own cards are piling up, not because old ones are late.
-        val kept = if (now.size <= BusyDay) minOf(KeptForNew, fresh.size) else 0
+        // Slower, never stopped, while this stage's own cards pile up. Late old ones don't slow it.
+        val kept = minOf(if (now.size <= BusyDay) KeptForNew else 1, fresh.size)
         val review = (old.take(KeptForOld) + now + old.drop(KeptForOld)).take(MaxCards - kept)
         val new = fresh.take(minOf(MaxNew, MaxCards - review.size))
         val spare = early(p, words, today)

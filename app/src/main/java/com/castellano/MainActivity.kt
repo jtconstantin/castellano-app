@@ -25,6 +25,7 @@ import com.castellano.ui.CardScreen
 import com.castellano.ui.Desk
 import com.castellano.ui.DoneScreen
 import com.castellano.ui.HomeScreen
+import com.castellano.ui.NewsScreen
 import com.castellano.ui.PathScreen
 import com.castellano.widget.SpanishWidget
 import com.castellano.nudge.Nudge
@@ -64,6 +65,11 @@ class MainActivity : ComponentActivity() {
             val q = queue
             Desk {
                 when {
+                    finished && skipping && Store.today() !in progress.doneDays -> {
+                        // "I know this already" didn't clear the stage: back to the day's normal session.
+                        BackHandler { finished = false }
+                        NewsScreen(news.orEmpty()) { finished = false }
+                    }
                     finished -> DoneScreen(seen, onClip = ::startClip, onClose = ::finish, news = news)
                     q != null && index < q.size -> {
                         val step = q[index]
@@ -71,7 +77,7 @@ class MainActivity : ComponentActivity() {
                         // A clip, or a new word, plays as soon as it shows.
                         LaunchedEffect(card.id, index) { if (card.isClip || step.learn) speech.speak(card.spanish) }
                         CardScreen(
-                            step, index + 1, q.size, revealed, Store.today(),
+                            step, index + 1, q.size, revealed, day,
                             onReveal = { revealed = true },
                             onListen = speech::speak,
                             onGrade = ::grade,
@@ -114,6 +120,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restore(state: Bundle) {
+        showPath = state.getBoolean("showPath")
         // Android can keep this for days. Yesterday's session or "Listo por hoy" shouldn't come back.
         if (state.getLong("day") != Store.today()) return
         day = state.getLong("day")
@@ -122,7 +129,6 @@ class MainActivity : ComponentActivity() {
         revealed = state.getBoolean("revealed")
         finished = state.getBoolean("finished")
         seen = state.getInt("seen")
-        showPath = state.getBoolean("showPath")
         news = state.getString("news")
         check = state.getStringArrayList("check").orEmpty().mapNotNull { Deck.byId[it] }
         missed = state.getStringArrayList("missed").orEmpty().toSet()
@@ -192,17 +198,25 @@ class MainActivity : ComponentActivity() {
             skipping -> "$right right. Worth going through this stage, then. Nothing else changes."
             else -> "$right right. A few cards to look at again, and another go in a couple of sessions."
         }
-        progress = Plan.finish(progress, Store.today())
+        // A skip that didn't work out isn't today's session, so the normal one is still there.
+        if (!skipping || before < progress.path.cleared) progress = Plan.finish(progress, Store.today())
         finished = true
         queue = null
     }
 
     /**
      * Stop any time. Answers so far are kept; it just doesn't count as today's session.
-     * Leaving a checkpoint puts it off by one session, so Empezar gives you a normal one.
+     * Leaving a checkpoint puts it off by one session, so Empezar gives you a normal one. Once its
+     * five sentences are all answered, the result stands and the day counts, whatever you leave after them.
      */
     private fun stop() {
-        if (check.isNotEmpty() && !skipping) progress = progress.copy(path = progress.path.copy(wait = 1))
+        when {
+            check.isEmpty() -> {}
+            index >= check.size -> { end(); save(); return }
+            // You've seen some of the answers, so "I know this already" is used up.
+            skipping -> if (index > 0 || revealed) progress = progress.copy(path = progress.path.copy(skipped = true))
+            else -> progress = progress.copy(path = progress.path.copy(wait = 1))
+        }
         queue = null; revealed = false; check = emptyList()
         save()
     }

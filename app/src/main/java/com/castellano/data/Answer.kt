@@ -22,6 +22,26 @@ object Answer {
         Normalizer.Form.NFC,
     )
 
+    /**
+     * Marks against the card's answer and the others that are as good. When you build it from tiles
+     * only the card's own words are there, so only that one counts.
+     */
+    fun mark(given: String, card: Card, built: Boolean = false): Verdict =
+        (listOf(card.spanish) + if (built) emptyList() else alsoRight[card.id].orEmpty()).map { mark(loose(given), loose(it)) }.minBy { it.ordinal }
+
+    /**
+     * Two things Spanish leaves open: saying yo or vos at the start or not, and whether ayer or hoy
+     * comes first or last.
+     */
+    private fun loose(s: String): String {
+        val w = words(Normalizer.normalize(s, Normalizer.Form.NFC)).toMutableList()
+        val day = w.firstOrNull { it in setOf("ayer", "anoche", "hoy") }
+        if (day != null && (w.first() == day || w.last() == day)) { w.remove(day); w.add(0, day) }
+        val at = if (day != null && w.firstOrNull() == day) 1 else 0
+        if (w.size > at + 1 && w[at] in setOf("yo", "vos", "ella", "nosotros", "ellos") && w[at + 1] !in setOf("que", "también")) w.removeAt(at)
+        return w.joinToString(" ")
+    }
+
     fun mark(given: String, answer: String): Verdict {
         val g = bare(given); val a = bare(answer)
         return when {

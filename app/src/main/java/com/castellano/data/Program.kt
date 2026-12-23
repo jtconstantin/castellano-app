@@ -70,10 +70,12 @@ object Program {
     fun fresh(p: Progress): List<Card> =
         ((0 until p.path.cleared).flatMap { checks(it) } + (0..lastOpen(p)).flatMap { cards(it) }).filter { it.id !in p.cards }
 
-    fun checkIsReady(p: Progress) = !finished(p) && p.path.wait == 0 && mostlyAt(p, p.path.cleared, Solid)
+    private fun isSolid(p: Progress) = !finished(p) && mostlyAt(p, p.path.cleared, Solid)
+
+    fun checkIsReady(p: Progress) = isSolid(p) && p.path.wait == 0
 
     /** "I know this already" is offered once per stage, and only before its own checkpoint is due. */
-    fun canSkip(p: Progress) = !finished(p) && !p.path.skipped && p.path.tries == 0 && !checkIsReady(p)
+    fun canSkip(p: Progress) = !finished(p) && !p.path.skipped && p.path.tries == 0 && !isSolid(p)
 
     /** Five sentences, a different five each time as far as the eight allow, and never two topics' worth of one. */
     fun checkItems(p: Progress): List<Card> {

@@ -25,7 +25,7 @@ Eight stages take you from upper A1 to B1 patterns, with 368 cards: 254 to say, 
 - **Moving on:** when 80% of a stage is solid, a session opens with five sentences you've never seen. Four right clears the stage. Fewer brings a few cards back and gives you one more try.
 - **Never stuck:** the second try clears the stage whatever the score, and so do 20 sessions after meeting its last card. Nothing you've cleared locks again.
 - **I know this already:** once per stage, five sentences can clear it early. Its cards still come round.
-- **Honest limits:** finishing means you've practised the patterns of B1, not that you're at B1. That also takes many hours of listening and talking. In a simulation that gets 85% right, the path takes about 8 months of daily sessions, or 16 months at 4 days a week.
+- **Honest limits:** finishing means you've practised the patterns of B1, not that you're at B1. That also takes many hours of listening and talking. In a simulation that gets 85% right, the path takes about 8 months of daily sessions, or 14 months at 4 days a week.
 
 When little is due, a session fills up to 5 cards with the ones due soonest, so there's always something to do. A right answer before a card is due keeps it in its box and restarts its wait.
 
@@ -43,7 +43,7 @@ On the retro launcher, turn on Settings > Home Screen > Left Half > Widget, then
 - `data/Speech.kt`: reads Spanish aloud with the phone's voice (Argentinian if the phone has one).
 - `data/CheckCards.kt`: the checkpoint sentences.
 - `data/Program.kt`: the stages, when the next one opens, and what a checkpoint does.
-- `data/Answer.kt`: marks written answers, and makes the word tiles.
+- `data/Answer.kt`: marks written answers, and makes the word tiles. `AlsoRight.kt` lists other answers that count.
 - `nudge/`: the one daily reminder, and when it goes off next.
 - `widget/SpanishWidget.kt` + `res/layout/widget_*.xml`: the widget.
 - `ui/`: the app's screens, in the retro launcher's Olive colours.
