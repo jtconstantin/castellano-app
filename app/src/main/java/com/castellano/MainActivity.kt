@@ -147,9 +147,11 @@ class MainActivity : ComponentActivity() {
         when {
             intent?.getBooleanExtra(SpanishWidget.ExtraClip, false) == true -> startClip()
             intent?.getBooleanExtra(SpanishWidget.ExtraStart, false) == true && Store.today() !in progress.doneDays -> start()
+            intent?.getBooleanExtra(SpanishWidget.ExtraPath, false) == true -> { finished = false; showPath = true }
         }
         intent?.removeExtra(SpanishWidget.ExtraStart)
         intent?.removeExtra(SpanishWidget.ExtraClip)
+        intent?.removeExtra(SpanishWidget.ExtraPath)
     }
 
     private fun start() = begin(Plan.session(progress, Store.today()))

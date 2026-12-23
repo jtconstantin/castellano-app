@@ -28,7 +28,9 @@ data class Look(
 ) {
     /** The big button: the accent, unless the theme's accent is too close to the box colour to read. */
     val buttonFill get() = if (contrast(accent, pane) >= 3.0) accent else header
-    val buttonText get() = if (contrast(pane, buttonFill) >= 4.5) pane else headerText
+    /** The theme's own colours first. Pinstripe's black and gray both fail on its green, so then white or black. */
+    val buttonText get() = listOf(pane, headerText).firstOrNull { contrast(it, buttonFill) >= 4.5 }
+        ?: listOf(Color.WHITE, Color.BLACK).maxBy { contrast(it, buttonFill) }
 
     /** Links like "listen": the accent where it reads well on the box, else the ink. */
     val accentText get() = if (contrast(accent, pane) >= 4.5) accent else ink

@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.text.SpannableString
 import android.text.style.UnderlineSpan
 import android.util.SizeF
@@ -16,6 +17,7 @@ import com.castellano.MainActivity
 import com.castellano.R
 import com.castellano.data.Plan
 import com.castellano.data.Look
+import com.castellano.data.Program
 import com.castellano.data.Progress
 import com.castellano.data.Speech
 import com.castellano.data.Store
@@ -29,6 +31,7 @@ import java.time.ZoneId
  * - Back after 3+ days away: "¡Volviste!" and a 2 minute warm-up. Never a count of overdue cards.
  * - Done: "Listo por hoy", with one more clip offered but never pushed.
  * - 2 by 1: just the button, or a tick.
+ * - Tall (from about 4 by 4): a bigger word, and where you are on the path. Tap that to open the path.
  */
 class SpanishWidget : AppWidgetProvider() {
 
@@ -63,6 +66,10 @@ class SpanishWidget : AppWidgetProvider() {
         private const val ExtraText = "text"
         const val ExtraStart = "start"
         const val ExtraClip = "clip"
+        const val ExtraPath = "path"
+
+        /** The smallest space the tall layout fits in, with room for a two line meaning. */
+        val TallFrom = SizeF(290f, 420f)
 
         /** Redraws every Castellano widget. The app calls this when a session ends. */
         fun updateAll(context: Context) {
@@ -75,12 +82,19 @@ class SpanishWidget : AppWidgetProvider() {
             scheduleMidnight(context)
         }
 
-        /** Both sizes at once; Android shows the biggest one that fits the widget's space. */
+        /** Every size at once; Android shows the biggest one that fits the widget's space. */
         fun views(context: Context, p: Progress, today: Long, look: Look): RemoteViews =
-            RemoteViews(mapOf(SizeF(100f, 40f) to small(context, p, today, look), SizeF(220f, 100f) to big(context, p, today, look)))
+            RemoteViews(mapOf(SizeF(100f, 40f) to small(context, p, today, look), SizeF(220f, 100f) to big(context, p, today, look), TallFrom to tall(context, p, today, look)))
 
-        fun big(context: Context, p: Progress, today: Long, look: Look = Look.load(context)): RemoteViews {
-            val v = RemoteViews(context.packageName, R.layout.widget_big)
+        fun big(context: Context, p: Progress, today: Long, look: Look = Look.load(context)): RemoteViews =
+            fill(RemoteViews(context.packageName, R.layout.widget_big), context, p, today, look, tall = false)
+
+        fun tall(context: Context, p: Progress, today: Long, look: Look = Look.load(context)): RemoteViews =
+            fill(RemoteViews(context.packageName, R.layout.widget_tall), context, p, today, look, tall = true)
+                .also { path(it, context, p, today, look) }
+
+        /** The parts both the wide and the tall layout have. */
+        private fun fill(v: RemoteViews, context: Context, p: Progress, today: Long, look: Look, tall: Boolean): RemoteViews {
             frame(v, look, R.id.body)
             v.setInt(R.id.bar, "setBackgroundColor", look.header)
             v.setImageViewBitmap(R.id.title, Lettering.draw(context, "Castellano", look.headRes, 20f, look.headerText))
@@ -106,14 +120,15 @@ class SpanishWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.week_text, Plan.weekText(p, today))
             v.setContentDescription(R.id.week_text, "${week.count { it }} days this week. ${Plan.weekText(p, today)}")
 
-            fun word(text: String) = v.setImageViewBitmap(R.id.word, Lettering.draw(context, text, look.headRes, 34f, look.ink))
-            fun button(text: String) = v.setImageViewBitmap(R.id.go_title, Lettering.draw(context, text, look.headRes, 24f, look.buttonText))
+            fun word(text: String) = v.setImageViewBitmap(R.id.word, Lettering.draw(context, text, look.headRes, if (tall) 52f else 34f, look.ink))
+            fun button(text: String) = v.setImageViewBitmap(R.id.go_title, Lettering.draw(context, text, look.headRes, if (tall) 28f else 24f, look.buttonText))
 
             when (val t = Today.of(p, today)) {
                 is Today.Done -> {
                     v.setViewVisibility(R.id.ready_group, View.GONE)
+                    v.setViewVisibility(R.id.go, View.GONE)
                     v.setViewVisibility(R.id.done_group, View.VISIBLE)
-                    v.setImageViewBitmap(R.id.done_title, Lettering.draw(context, "Listo por hoy", look.headRes, 28f, look.ink))
+                    v.setImageViewBitmap(R.id.done_title, Lettering.draw(context, "Listo por hoy", look.headRes, if (tall) 34f else 28f, look.ink))
                     v.setOnClickPendingIntent(R.id.more, open(context, ExtraClip, 2))
                     v.setOnClickPendingIntent(R.id.done_group, open(context, null, 3))
                 }
@@ -151,6 +166,42 @@ class SpanishWidget : AppWidgetProvider() {
                 }
             }
             return v
+        }
+
+        /** The stage you're on, its bar and what it teaches you to say. Same words as the app's path card. */
+        private fun path(v: RemoteViews, context: Context, p: Progress, today: Long, look: Look) {
+            val over = Program.finished(p)
+            val now = p.path.cleared
+            val name = if (over) "Path complete" else Program.stages[now].title
+            v.setInt(R.id.rule, "setBackgroundColor", look.outline)
+            v.setImageViewBitmap(R.id.stage, Lettering.draw(context, name, look.headRes, 28f, look.ink))
+            v.setContentDescription(R.id.stage, "Your path: $name")
+            v.setTextColor(R.id.stage_count, look.dim)
+            v.setTextColor(R.id.stage_text, look.dim)
+            v.setTextColor(R.id.stage_goals, look.ink)
+            v.setOnClickPendingIntent(R.id.path, open(context, ExtraPath, 4))
+            if (over) {
+                v.setViewVisibility(R.id.stage_edge, View.GONE)
+                v.setViewVisibility(R.id.stage_count, View.GONE)
+                v.setTextViewText(R.id.stage_text, "You've practised every pattern up to B1.")
+                v.setTextViewText(R.id.stage_goals, "The reviews keep them alive. Talking to people does the rest.")
+                return
+            }
+            val all = Program.cards(now).size
+            val solid = Program.solid(p, now)
+            v.setTextViewText(R.id.stage_count, "${now + 1} of ${Program.stages.size}")
+            v.setInt(R.id.stage_edge, "setBackgroundColor", look.outline)
+            v.setProgressBar(R.id.stage_bar, all, solid, false)
+            v.setInt(R.id.stage_bar, "setSecondaryProgress", Program.met(p, now))
+            v.setColorStateList(R.id.stage_bar, "setProgressBackgroundTintList", ColorStateList.valueOf(look.pane))
+            v.setColorStateList(R.id.stage_bar, "setSecondaryProgressTintList", ColorStateList.valueOf(look.desk))
+            v.setColorStateList(R.id.stage_bar, "setProgressTintList", ColorStateList.valueOf(look.buttonFill))
+            v.setTextViewText(
+                R.id.stage_text,
+                if (Program.checkIsReady(p) && !Plan.isWarmUp(p, today)) "Your next session starts with a short checkpoint."
+                else "$solid of $all cards solid. You'll be able to:",
+            )
+            v.setTextViewText(R.id.stage_goals, Program.stages[now].canDo.joinToString("\n"))
         }
 
         fun small(context: Context, p: Progress, today: Long, look: Look = Look.load(context)): RemoteViews {
