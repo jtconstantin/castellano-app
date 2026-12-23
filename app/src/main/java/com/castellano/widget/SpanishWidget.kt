@@ -69,7 +69,7 @@ class SpanishWidget : AppWidgetProvider() {
         const val ExtraPath = "path"
 
         /** The smallest space the tall layout fits in, with room for a two line meaning. */
-        val TallFrom = SizeF(290f, 420f)
+        val TallFrom = SizeF(340f, 470f)
 
         /** Redraws every Castellano widget. The app calls this when a session ends. */
         fun updateAll(context: Context) {

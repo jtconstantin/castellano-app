@@ -148,10 +148,10 @@ class ScreenshotTest {
         val his = pin.copy(headerText = 0xFF111111.toInt(), headerDim = 0xFF3C3C3C.toInt(), ink = 0xFF111111.toInt(), dim = 0xFF3C3C3C.toInt(), accent = 0xFF2F6F62.toInt(), headFont = "W95FA")
         assertEquals(true, com.castellano.data.Look.contrast(his.buttonText, his.buttonFill) >= 4.5)
         val some = ready.copy(cards = com.castellano.data.Program.cards(0).take(20).mapIndexed { i, c -> c.id to CardState(if (i < 12) 3 else 1, today + 2) }.toMap())
-        shot("widget-8-tall-ready", 370, 540, SpanishWidget.tall(ctx, some, today, his))
-        shot("widget-8-tall-revealed", 370, 540, SpanishWidget.tall(ctx, some.copy(revealedDay = today), today, his))
-        shot("widget-8-tall-done", 370, 540, SpanishWidget.tall(ctx, some.copy(doneDays = done.doneDays), today, his))
-        shot("widget-8-tall-olive", 370, 540, SpanishWidget.tall(ctx, some, today))
+        shot("widget-8-tall-ready", 417, 590, SpanishWidget.tall(ctx, some, today, his))
+        shot("widget-8-tall-revealed", 417, 590, SpanishWidget.tall(ctx, some.copy(revealedDay = today), today, his))
+        shot("widget-8-tall-done", 417, 590, SpanishWidget.tall(ctx, some.copy(doneDays = done.doneDays), today, his))
+        shot("widget-8-tall-olive", 417, 590, SpanishWidget.tall(ctx, some, today))
         val least = SpanishWidget.TallFrom
         shot("widget-8-tall-least", least.width.toInt(), least.height.toInt(), SpanishWidget.tall(ctx, some.copy(revealedDay = today), today, dracula))
     }
