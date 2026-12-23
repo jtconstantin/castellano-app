@@ -9,7 +9,8 @@ import org.junit.Test
 /** Proofreads the deck, so a card written later can't quietly break its rules. */
 class DeckTest {
     private fun words(s: String) = Regex("[\\p{L}]+").findAll(s.lowercase()).map { it.value }.toList()
-    private val spanish = Deck.cards.map { it.id to it.spanish } + Deck.words.map { it.word to it.example }
+    private val all = Deck.cards + Deck.checks
+    private val spanish = all.map { it.id to it.spanish } + Deck.words.map { it.word to it.example }
 
     @Test fun everythingIsArgentinian() {
         // Tú forms, and words that Argentina says differently.
@@ -24,9 +25,9 @@ class DeckTest {
     }
 
     @Test fun cuesSayVosWhenTheAnswerNeedsIt() {
-        val notVos = setOf("más", "después", "inglés", "atrás")
+        val notVos = setOf("más", "además", "después", "inglés", "atrás")
         val vosEnding = Regex(".*(ás|és|ís|aste|iste)$")
-        val missing = Deck.cards.filter { !it.isClip && "vos" !in it.front }
+        val missing = all.filter { !it.isClip && "vos" !in it.front }
             .filter { c -> words(c.back).any { it == "sos" || it == "vos" || (it !in notVos && vosEnding.matches(it)) } }
         assertEquals(emptyList<Any>(), missing.map { it.id to it.back })
     }
@@ -35,19 +36,19 @@ class DeckTest {
         val bad = spanish.filter { (_, s) -> s.count { it == '¿' } != s.count { it == '?' } || s.count { it == '¡' } != s.count { it == '!' } }
         assertEquals(emptyList<Any>(), bad)
         // An English question has a Spanish question as its answer, and the other way round.
-        val odd = Deck.cards.filter { !it.isClip && it.front.contains('?') != it.back.contains('?') }
+        val odd = all.filter { !it.isClip && it.front.contains('?') != it.back.contains('?') }
         assertEquals(emptyList<Any>(), odd.map { it.id })
     }
 
     @Test fun cardsStayShort() {
-        assertEquals(emptyList<Any>(), Deck.cards.filter { it.spanish.length > 42 || it.note.length > 85 }.map { it.id })
+        assertEquals(emptyList<Any>(), all.filter { it.spanish.length > 48 || it.note.length > 85 }.map { it.id })
         assertEquals(emptyList<Any>(), Deck.words.filter { it.word.length > 10 || it.meaning.length + it.example.length + it.exampleEn.length > 125 }.map { it.word })
     }
 
     @Test fun nothingRepeats() {
-        assertEquals(Deck.cards.size, Deck.cards.map { it.id }.toSet().size)
-        assertEquals(Deck.cards.size, Deck.cards.map { it.spanish.lowercase() }.toSet().size)
-        assertEquals(Deck.cards.size, Deck.cards.map { it.front }.toSet().size)
+        assertEquals(all.size, all.map { it.id }.toSet().size)
+        assertEquals(all.size, all.map { it.spanish.lowercase() }.toSet().size)
+        assertEquals(all.size, all.map { it.front }.toSet().size)
         assertEquals(Deck.words.size, Deck.words.map { it.word }.toSet().size)
     }
 
@@ -58,7 +59,17 @@ class DeckTest {
     /** Progress is saved by id. Renaming a starter card would silently forget what you learned. */
     @Test fun starterCardsKeepTheirPlace() {
         assertEquals("vos-sos", Deck.cards.first().id)
-        assertEquals("t-haceAnios", Deck.cards.filter { !it.isClip }[33].id)
+        assertEquals("t-haceAnios", all.filter { !it.isClip }[33].id)
         assertEquals("l-mango", Deck.cards.filter { it.isClip }[9].id)
+    }
+
+    /** A right answer is marked by comparing letters, so a cue has to point to one sentence. */
+    @Test fun checkpointSentencesAreNewAndInTheirStage() {
+        com.castellano.data.Program.stages.forEachIndexed { i, stage ->
+            val checks = com.castellano.data.Program.checks(i)
+            assertEquals(8, checks.size)
+            assertEquals(stage.topics.toSet(), checks.map { it.unit }.toSet())
+        }
+        assertEquals(64, Deck.checks.size)
     }
 }

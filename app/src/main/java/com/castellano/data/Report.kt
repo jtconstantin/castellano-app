@@ -12,7 +12,7 @@ import java.time.LocalDate
 object Report {
     fun json(p: Progress, today: Long): String {
         val cards = JSONArray()
-        Deck.cards.forEach { c ->
+        (Deck.cards + Deck.checks).forEach { c ->
             val s = p.cards[c.id] ?: return@forEach
             cards.put(
                 JSONObject()
@@ -30,6 +30,9 @@ object Report {
             .put("daysPractised", JSONArray(p.doneDays.sorted().map { LocalDate.ofEpochDay(it).toString() }))
             .put("listeningDays", JSONArray(p.outsideDays.sorted().map { LocalDate.ofEpochDay(it).toString() }))
             .put("cardsNotSeenYet", unseen)
+            .put("stage", minOf(p.path.cleared + 1, Program.stages.size))
+            .put("stagesCleared", p.path.cleared)
+            .put("stageTitle", Program.stages.getOrNull(p.path.cleared)?.title ?: "Path complete")
             .put("cards", cards)
             .toString(2)
     }
@@ -43,6 +46,7 @@ object Report {
         val week = Plan.week(p, today).count { it }
         return buildString {
             append("Castellano progress, ${LocalDate.ofEpochDay(today)}: ")
+            append(if (Program.finished(p)) "path complete, " else "stage ${p.path.cleared + 1} of ${Program.stages.size} (${Program.stages[p.path.cleared].title}), ")
             append("$learned cards learned, ${p.cards.size} seen, $week days this week.")
             if (tricky.isNotEmpty()) append(" Keeps missing: ${tricky.joinToString(", ")}.")
             append(" Please build my next cards around this.")

@@ -3,7 +3,8 @@ package com.castellano.data
 /**
  * The starter deck, pitched at upper A1 (placement test, 2026-12-16). Units come in the order the
  * test found gaps: vos forms first, then ser vs estar, the past tense, and time phrases. Slang
- * comes as listening clips rather than drills. The units after that are in MoreCards.kt.
+ * comes as listening clips rather than drills. The units after that are in MoreCards.kt
+ * and ProgramCards.kt, and Program.kt says which stage each topic belongs to.
  *
  * Most cards are production cards: an English cue, and you say the Spanish before you look.
  * Saying it is the part the test found hardest, and recalling it is what makes it stick.
@@ -25,6 +26,16 @@ enum class Topic(val title: String) {
     ItThem("It and them"),
     Free("Free time"),
     BackThen("Back then"),
+    Compare("Comparing"),
+    TwoPasts("Two pasts together"),
+    HadDone("Have and had done"),
+    IfThen("If and maybe"),
+    Would("Would and should"),
+    Donts("Don't do that"),
+    Wanting("Hopes and wants"),
+    WhenThen("When it happens"),
+    Opinions("Opinions and why"),
+    TellStory("Telling a story"),
     Listen("Listening"),
 }
 
@@ -101,9 +112,12 @@ object Deck {
         Card("l-copada", Topic.Listen, "Mi profe es re copada.", "My teacher is really cool.", "Copado, copada: cool, great."),
         Card("l-dale", Topic.Listen, "Dale, nos vemos.", "Okay, see you.", "Dale: okay, sure, go ahead."),
         Card("l-mango", Topic.Listen, "No tengo un mango.", "I'm broke.", "Mango: a peso. Not one mango = no money."),
-    ) + moreCards + moreClips
+    ) + moreCards + programCards + moreClips + laterClips
 
-    val byId = cards.associateBy { it.id }
+    /** The checkpoint sentences. They join the reviews once their stage is cleared. */
+    val checks: List<Card> = checkCards
+
+    val byId = (cards + checks).associateBy { it.id }
 
     val words: List<Word> = listOf(
         Word("fiaca", "Laziness, that can't-be-bothered feeling.", "¿Tenés fiaca hoy?", "Do you feel lazy today?"),

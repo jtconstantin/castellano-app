@@ -4,19 +4,31 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.castellano.data.Answer
+import com.castellano.data.Ask
 import com.castellano.data.CardState
 import com.castellano.data.Deck
 import com.castellano.data.Progress
+import com.castellano.data.Step
 import com.castellano.ui.CardScreen
 import com.castellano.ui.Desk
 import com.castellano.ui.DoneScreen
 import com.castellano.ui.HomeScreen
+import com.castellano.ui.PathScreen
 import com.castellano.widget.SpanishWidget
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,11 +71,44 @@ class ScreenshotTest {
     fun homeNudge() { compose.setContent { Desk { HomeScreen(ready, today, {}, {}, {}, {}, nudge = nudge()) } }; save("app-home-nudge") }
     @Test fun homeRevealed() { compose.setContent { Desk { HomeScreen(ready.copy(revealedDay = today), today, {}, {}, {}, {}) } }; save("app-home-revealed") }
     @Test fun homeBack() { compose.setContent { Desk { HomeScreen(back, today, {}, {}, {}, {}) } }; save("app-home-back") }
-    @Test fun learnCard() { compose.setContent { Desk { CardScreen(Deck.cards[1], true, 1, 9, false, {}, {}, {}, {}) } }; save("app-learn") }
-    @Test fun cardFront() { compose.setContent { Desk { CardScreen(Deck.cards[1], false, 2, 5, false, {}, {}, {}, {}) } }; save("app-card") }
-    @Test fun cardBack() { compose.setContent { Desk { CardScreen(Deck.cards[10], false, 3, 5, true, {}, {}, {}, {}) } }; save("app-card-answer") }
-    @Test fun clip() { compose.setContent { Desk { CardScreen(Deck.cards.first { it.isClip }, false, 5, 5, true, {}, {}, {}, {}) } }; save("app-clip") }
-    @Test fun doneScreen() { compose.setContent { Desk { DoneScreen(5, {}, {}) } }; save("app-done") }
+    private fun card(name: String, step: Step, revealed: Boolean = false) {
+        compose.setContent { Desk { CardScreen(step, 2, 9, revealed, today, {}, {}, {}, {}) } }; save(name)
+    }
+    @Test fun learnCard() = card("app-learn", Step(Deck.cards[1], Ask.Meet))
+    @Test fun sayCard() = card("app-card", Step(Deck.cards[1], Ask.Say))
+    @Test fun sayAnswer() = card("app-card-answer", Step(Deck.cards[10], Ask.Say), true)
+    @Test fun typeCard() = card("app-type", Step(Deck.byId["g-salir"]!!, Ask.Type))
+    @Test fun clip() = card("app-clip", Step(Deck.cards.first { it.isClip }, Ask.Hear), true)
+    @Test fun doneScreen() { compose.setContent { Desk { DoneScreen(5, {}, {}, "4 of 5 right. On to stage 2: Keep it going.") } }; save("app-done") }
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi")
+    fun path() { compose.setContent { Desk { PathScreen(ready.copy(cards = Deck.cards.take(20).associate { it.id to CardState(3, today + 2) }), {}, {}) } }; save("app-path") }
+
+    /** Taps the words of an answer in order, checks it, and sees it marked right. */
+    @Test fun buildingAnAnswerIsMarked() {
+        val c = Deck.byId["vos-deDonde"]!!
+        var revealed by mutableStateOf(false); var got: Boolean? = null
+        compose.setContent { Desk { CardScreen(Step(c, Ask.Build), 1, 1, revealed, today, { revealed = true }, {}, { got = it }, {}) } }
+        save("app-build")
+        Answer.words(c.spanish).forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNodeWithText("Check").performClick()
+        compose.onNodeWithText("Right.").assertExists()
+        save("app-build-right")
+        compose.onNodeWithText("Next").performClick()
+        assertEquals(true, got)
+    }
+
+    /** One letter off gets a second look; a wrong answer can still be overruled. */
+    @Test fun typingIsForgivingOnce() {
+        val c = Deck.byId["g-salir"]!!
+        var revealed by mutableStateOf(false); var got: Boolean? = null
+        compose.setContent { Desk { CardScreen(Step(c, Ask.Check), 1, 1, revealed, today, { revealed = true }, {}, { got = it }, {}) } }
+        compose.onNode(hasSetTextAction()).performTextInput("vas a salir esta nocha")
+        compose.onNodeWithText("Check").performClick()
+        compose.onNodeWithText("Nearly. One letter is off.").assertExists()
+        compose.onNodeWithText("Check").performClick()
+        compose.onNodeWithText("Mine's fine").performClick()
+        assertEquals(true, got)
+    }
 
     /** The widget's RemoteViews, inflated and drawn the way a launcher would. */
     @Test fun widgetStates() {

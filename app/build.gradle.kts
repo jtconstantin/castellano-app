@@ -15,8 +15,8 @@ android {
         // Android 12+, like the launcher. Lets the widget use exact sizes for its two layouts.
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // A shared debug key (the launcher's), so new builds install over old ones without uninstalling.

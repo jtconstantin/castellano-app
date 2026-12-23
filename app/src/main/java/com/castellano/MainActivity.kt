@@ -3,6 +3,7 @@ package com.castellano
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
@@ -10,7 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.castellano.data.Ask
 import com.castellano.data.Card
+import com.castellano.data.Deck
+import com.castellano.data.Program
+import com.castellano.data.Session
 import com.castellano.data.Report
 import com.castellano.data.Step
 import com.castellano.data.Plan
@@ -20,6 +25,7 @@ import com.castellano.ui.CardScreen
 import com.castellano.ui.Desk
 import com.castellano.ui.DoneScreen
 import com.castellano.ui.HomeScreen
+import com.castellano.ui.PathScreen
 import com.castellano.widget.SpanishWidget
 import com.castellano.nudge.Nudge
 import com.castellano.ui.NudgeUi
@@ -32,6 +38,16 @@ class MainActivity : ComponentActivity() {
     private var revealed by mutableStateOf(false)
     private var finished by mutableStateOf(false)
     private var seen by mutableIntStateOf(0)
+    private var showPath by mutableStateOf(false)
+    /** What the checkpoint that just ended did, for the finish screen. */
+    private var news by mutableStateOf<String?>(null)
+    /** The checkpoint's sentences and the ones missed so far. Empty in a normal session. */
+    private var check: List<Card> = emptyList()
+    private var missed: Set<String> = emptySet()
+    /** This checkpoint is "I know this already", so missing it changes nothing. */
+    private var skipping = false
+    /** One more clip after the session: it isn't a session of its own, so it doesn't move the path. */
+    private var extra = false
     /** The day the current session started, so yesterday's "Listo por hoy" doesn't greet you today. */
     private var day = -1L
 
@@ -48,19 +64,23 @@ class MainActivity : ComponentActivity() {
             val q = queue
             Desk {
                 when {
-                    finished -> DoneScreen(seen, onClip = ::startClip, onClose = ::finish)
+                    finished -> DoneScreen(seen, onClip = ::startClip, onClose = ::finish, news = news)
                     q != null && index < q.size -> {
                         val step = q[index]
                         val card = step.card
                         // A clip, or a new word, plays as soon as it shows.
                         LaunchedEffect(card.id, index) { if (card.isClip || step.learn) speech.speak(card.spanish) }
                         CardScreen(
-                            card, step.learn, index + 1, q.size, revealed,
+                            step, index + 1, q.size, revealed, Store.today(),
                             onReveal = { revealed = true },
                             onListen = speech::speak,
                             onGrade = ::grade,
                             onStop = ::stop,
                         )
+                    }
+                    showPath -> {
+                        BackHandler { showPath = false }
+                        PathScreen(progress, onSkip = ::startSkip, onClose = { showPath = false })
                     }
                     else -> HomeScreen(
                         progress, Store.today(),
@@ -70,6 +90,7 @@ class MainActivity : ComponentActivity() {
                         onClip = ::startClip,
                         onShare = ::share,
                         nudge = nudgeUi(),
+                        onPath = { showPath = true },
                     )
                 }
             }
@@ -84,6 +105,12 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("finished", finished)
         outState.putInt("seen", seen)
         outState.putLong("day", day)
+        outState.putBoolean("showPath", showPath)
+        outState.putString("news", news)
+        outState.putStringArrayList("check", ArrayList(check.map { it.id }))
+        outState.putStringArrayList("missed", ArrayList(missed))
+        outState.putBoolean("skipping", skipping)
+        outState.putBoolean("extra", extra)
     }
 
     private fun restore(state: Bundle) {
@@ -95,6 +122,12 @@ class MainActivity : ComponentActivity() {
         revealed = state.getBoolean("revealed")
         finished = state.getBoolean("finished")
         seen = state.getInt("seen")
+        showPath = state.getBoolean("showPath")
+        news = state.getString("news")
+        check = state.getStringArrayList("check").orEmpty().mapNotNull { Deck.byId[it] }
+        missed = state.getStringArrayList("missed").orEmpty().toSet()
+        skipping = state.getBoolean("skipping")
+        extra = state.getBoolean("extra")
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -113,36 +146,64 @@ class MainActivity : ComponentActivity() {
         intent?.removeExtra(SpanishWidget.ExtraClip)
     }
 
-    private fun start() = begin(Plan.session(progress, Store.today()).cards)
-    private fun startClip() = begin(Plan.extraClip(progress, Store.today()).cards)
+    private fun start() = begin(Plan.session(progress, Store.today()))
+    private fun startClip() = begin(Plan.extraClip(progress, Store.today()), isExtra = true)
+    private fun startSkip() = begin(Plan.skipSession(progress), isSkip = true)
 
-    private fun begin(cards: List<Card>) {
-        queue = Plan.steps(progress, cards); index = 0; revealed = false; finished = false; seen = 0; day = Store.today()
+    private fun begin(session: Session, isSkip: Boolean = false, isExtra: Boolean = false) {
+        queue = Plan.steps(progress, session)
+        check = session.check; missed = emptySet(); skipping = isSkip; extra = isExtra
+        index = 0; revealed = false; finished = false; seen = 0; news = null; showPath = false
+        day = Store.today()
     }
 
     private fun grade(gotIt: Boolean) {
         val q = queue ?: return
         val step = q[index]
-        val card = step.card
-        if (!step.learn) {
-            progress = Plan.grade(progress, card, gotIt, Store.today())
-            seen++
-            // A missed card comes back once at the end of this session, then the schedule takes over.
-            if (!gotIt && q.count { it.card.id == card.id && !it.learn } == 1) queue = q + Step(card, learn = false)
+        when {
+            step.learn || step.again -> {}
+            step.ask == Ask.Check -> { seen++; if (!gotIt) missed = missed + step.card.id }
+            else -> {
+                progress = Plan.grade(progress, step.card, gotIt, Store.today())
+                seen++
+                // At most two missed cards get a second look at the end. It's practice, so it isn't marked.
+                if (!gotIt && q.count { it.again } < 2) queue = q + Step(step.card, if (step.card.isClip) Ask.Hear else Ask.Say, again = true)
+            }
         }
         index++
         revealed = false
-        if (index >= (queue?.size ?: 0)) {
-            progress = Plan.finish(progress, Store.today())
-            finished = true
-            queue = null
-        }
+        if (index >= (queue?.size ?: 0)) end()
         save()
     }
 
-    /** Stop any time. Answers so far are kept; it just doesn't count as today's session. */
+    private fun end() {
+        val before = progress.path.cleared
+        progress = when {
+            extra -> progress
+            check.isNotEmpty() -> Program.afterCheck(progress, check, missed, Store.today(), skipping)
+            else -> Program.afterSession(progress)
+        }
+        val right = "${check.size - missed.size} of ${check.size}"
+        news = when {
+            Program.finished(progress) && before < progress.path.cleared -> "That was the last stage. You've practised every pattern up to B1."
+            before < progress.path.cleared -> (if (check.isEmpty()) "" else "$right right. ") +
+                "On to stage ${progress.path.cleared + 1}: ${Program.stages[progress.path.cleared].title}."
+            check.isEmpty() -> null
+            skipping -> "$right right. Worth going through this stage, then. Nothing else changes."
+            else -> "$right right. A few cards to look at again, and another go in a couple of sessions."
+        }
+        progress = Plan.finish(progress, Store.today())
+        finished = true
+        queue = null
+    }
+
+    /**
+     * Stop any time. Answers so far are kept; it just doesn't count as today's session.
+     * Leaving a checkpoint puts it off by one session, so Empezar gives you a normal one.
+     */
     private fun stop() {
-        queue = null; revealed = false
+        if (check.isNotEmpty() && !skipping) progress = progress.copy(path = progress.path.copy(wait = 1))
+        queue = null; revealed = false; check = emptyList()
         save()
     }
 
