@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
     private var revealed by mutableStateOf(false)
     private var finished by mutableStateOf(false)
     private var seen by mutableIntStateOf(0)
+    /** The day the current session started, so yesterday's "Listo por hoy" doesn't greet you today. */
+    private var day = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -40,7 +42,8 @@ class MainActivity : ComponentActivity() {
         progress = Store.load(this)
         com.castellano.data.Look.load(this)
         Nudge.schedule(this)
-        handle(intent)
+        // Folding or rotating rebuilds this screen: pick the session up where it was.
+        if (savedInstanceState != null) restore(savedInstanceState) else handle(intent)
         setContent {
             val q = queue
             Desk {
@@ -73,6 +76,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        queue?.let { outState.putStringArrayList("queue", Plan.write(it)) }
+        outState.putInt("index", index)
+        outState.putBoolean("revealed", revealed)
+        outState.putBoolean("finished", finished)
+        outState.putInt("seen", seen)
+        outState.putLong("day", day)
+    }
+
+    private fun restore(state: Bundle) {
+        // Android can keep this for days. Yesterday's session or "Listo por hoy" shouldn't come back.
+        if (state.getLong("day") != Store.today()) return
+        day = state.getLong("day")
+        queue = Plan.read(state.getStringArrayList("queue"))
+        index = state.getInt("index")
+        revealed = state.getBoolean("revealed")
+        finished = state.getBoolean("finished")
+        seen = state.getInt("seen")
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         progress = Store.load(this)
@@ -93,7 +117,7 @@ class MainActivity : ComponentActivity() {
     private fun startClip() = begin(Plan.extraClip(progress, Store.today()).cards)
 
     private fun begin(cards: List<Card>) {
-        queue = Plan.steps(progress, cards); index = 0; revealed = false; finished = false; seen = 0
+        queue = Plan.steps(progress, cards); index = 0; revealed = false; finished = false; seen = 0; day = Store.today()
     }
 
     private fun grade(gotIt: Boolean) {
@@ -159,6 +183,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // A Done tapped in the notification while away, or the notification permission just answered.
         progress = Store.load(this)
+        if (finished && day != Store.today()) finished = false
         nudgeTick++
     }
 

@@ -3,7 +3,7 @@ package com.castellano.data
 /**
  * The starter deck, pitched at upper A1 (placement test, 2026-12-16). Units come in the order the
  * test found gaps: vos forms first, then ser vs estar, the past tense, and time phrases. Slang
- * comes as listening clips rather than drills.
+ * comes as listening clips rather than drills. The units after that are in MoreCards.kt.
  *
  * Most cards are production cards: an English cue, and you say the Spanish before you look.
  * Saying it is the part the test found hardest, and recalling it is what makes it stick.
@@ -13,6 +13,18 @@ enum class Topic(val title: String) {
     SerEstar("Ser or estar"),
     Past("The past"),
     Time("Time phrases"),
+    Unstuck("Getting unstuck"),
+    Plans("Making plans"),
+    Likes("Likes"),
+    Food("Eating out"),
+    Daily("Daily life"),
+    Football("Football"),
+    Orders("Vos commands"),
+    Around("Getting around"),
+    MorePast("More past"),
+    ItThem("It and them"),
+    Free("Free time"),
+    BackThen("Back then"),
     Listen("Listening"),
 }
 
@@ -89,7 +101,7 @@ object Deck {
         Card("l-copada", Topic.Listen, "Mi profe es re copada.", "My teacher is really cool.", "Copado, copada: cool, great."),
         Card("l-dale", Topic.Listen, "Dale, nos vemos.", "Okay, see you.", "Dale: okay, sure, go ahead."),
         Card("l-mango", Topic.Listen, "No tengo un mango.", "I'm broke.", "Mango: a peso. Not one mango = no money."),
-    )
+    ) + moreCards + moreClips
 
     val byId = cards.associateBy { it.id }
 
@@ -115,7 +127,7 @@ object Deck {
         Word("trucho", "Fake, dodgy.", "Ese reloj es trucho.", "That watch is fake."),
         Word("boliche", "A nightclub.", "¿Vamos al boliche?", "Shall we go to the club?"),
         Word("zarpado", "Wild, amazing, over the top.", "¡Qué zarpado!", "That's amazing!"),
-    )
+    ) + moreWords
 
     /** The same word all day, a new one each day. */
     fun wordFor(epochDay: Long): Word = words[Math.floorMod(epochDay, words.size.toLong()).toInt()]

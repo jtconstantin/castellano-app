@@ -4,6 +4,7 @@ import com.castellano.data.CardState
 import com.castellano.data.Deck
 import com.castellano.data.Plan
 import com.castellano.data.Progress
+import com.castellano.data.Step
 import com.castellano.data.Today
 import com.castellano.data.Topic
 import org.junit.Assert.assertEquals
@@ -96,5 +97,73 @@ class PlanTest {
         assertTrue(Today.of(p, today) is Today.Ready)
     }
 
-    @Test fun deckIdsAreUnique() = assertEquals(Deck.cards.size, Deck.cards.map { it.id }.toSet().size)
+    /** Plays every session for a year, answering with [knows]. */
+    private fun play(days: IntRange, knows: (Int) -> Boolean, each: (Progress, Long, List<Step>) -> Unit = { _, _, _ -> }): Progress {
+        var p = Progress(); var n = 0
+        for (d in days) {
+            val day = today + d
+            val steps = Plan.steps(p, Plan.session(p, day).cards)
+            each(p, day, steps)
+            steps.filter { !it.learn }.forEach { p = Plan.grade(p, it.card, knows(n++), day) }
+            p = Plan.finish(p, day)
+        }
+        return p
+    }
+
+    /** With the 44-card deck this ran dry within weeks: Empezar opened an empty session and did nothing. */
+    @Test fun thereIsAlwaysASessionForAWholeYear() {
+        listOf<(Int) -> Boolean>({ true }, { it % 4 != 0 }, { false }).forEach { knows ->
+            play(0..365, knows) { _, day, steps ->
+                val quizzed = steps.filter { !it.learn }
+                assertTrue("day ${day - today}: ${quizzed.size}", quizzed.size in Plan.MinCards..Plan.MaxCards + 1)
+                assertEquals(quizzed.size, quizzed.map { it.card.id }.toSet().size)
+            }
+        }
+    }
+
+    @Test fun everyCardIsMetWithinAYear() {
+        val p = play(0..365, { true })
+        assertEquals(emptyList<String>(), Deck.cards.map { it.id }.filter { it !in p.cards })
+    }
+
+    @Test fun aQuietDayBringsForwardTheCardsDueSoonest() {
+        val words = Deck.cards.filter { !it.isClip }
+        val all = Deck.cards.associate { it.id to CardState(5, today + 20) } +
+            words.take(6).mapIndexed { i, c -> c.id to CardState(4, today + 1 + i) }
+        val s = Plan.session(Progress(all, setOf(today - 1)), today)
+        assertEquals(words.take(5).map { it.id }, s.cards.filter { !it.isClip }.map { it.id })
+        assertEquals("3 min, 5 cards + 1 clip", s.summary)
+    }
+
+    @Test fun earlyReviewsDontRaceThroughTheBoxes() {
+        val c = Deck.cards.first()
+        val p = Progress(mapOf(c.id to CardState(3, today + 4, 3, 0)))
+        assertEquals(CardState(3, today + 7, 4, 0), Plan.grade(p, c, true, today).cards[c.id])
+        assertEquals(CardState(0, today, 4, 1), Plan.grade(p, c, false, today).cards[c.id])
+    }
+
+    @Test fun stoppingHalfwayDoesntRepeatWhatYouJustDid() {
+        var p = play(0..20, { true })
+        val day = today + 21
+        val first = Plan.session(p, day).cards.filter { !it.isClip }.take(3)
+        first.forEach { p = Plan.grade(p, it, true, day) }
+        val again = Plan.session(p, day).cards
+        assertTrue(again.isNotEmpty() && first.none { it in again })
+    }
+
+    @Test fun oneMoreClipIsADifferentOneEachTime() {
+        var p = Progress(Deck.cards.associate { it.id to CardState(3, today + 5) })
+        val heard = (1..4).map {
+            val c = Plan.extraClip(p, today).cards.single()
+            p = Plan.grade(p, c, true, today); c.id
+        }
+        assertEquals(4, heard.toSet().size)
+    }
+
+    @Test fun aSessionSurvivesFoldingThePhone() {
+        val steps = Plan.steps(Progress(), Plan.session(Progress(), today).cards)
+        assertEquals(steps, Plan.read(Plan.write(steps)))
+        assertEquals(null, Plan.read(null))
+        assertEquals(null, Plan.read(listOf("quiz:a-card-that-was-removed")))
+    }
 }

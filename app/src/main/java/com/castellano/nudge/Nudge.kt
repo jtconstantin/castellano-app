@@ -16,7 +16,6 @@ import com.castellano.MainActivity
 import com.castellano.R
 import com.castellano.data.Store
 import com.castellano.widget.SpanishWidget
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -71,12 +70,13 @@ object Nudge {
     }
 
     fun setTime(c: Context, h: Int, m: Int) {
-        sp(c).edit { putInt("h", h); putInt("m", m); putBoolean("on", true) }
+        // Picking a new time also drops a snooze that was still waiting.
+        sp(c).edit { putInt("h", h); putInt("m", m); putBoolean("on", true); remove("snoozed") }
         schedule(c)
     }
 
     fun setEnabled(c: Context, on: Boolean) {
-        sp(c).edit { putBoolean("on", on) }
+        sp(c).edit { putBoolean("on", on); remove("snoozed") }
         if (on) schedule(c) else cancel(c)
     }
 
@@ -93,17 +93,19 @@ object Nudge {
         SpanishWidget.updateAll(c)
     }
 
+    /** Again in an hour. Remembered, because opening the app sets the alarm again and would lose it. */
+    fun snooze(c: Context) {
+        sp(c).edit { putLong("snoozed", System.currentTimeMillis() + 60 * 60_000L) }
+        c.getSystemService(NotificationManager::class.java)?.cancel(NotificationId)
+        schedule(c)
+    }
+
     fun doneToday(c: Context) = Store.today() in Store.load(c).outsideDays
 
-    /** The next reminder at your time: today if it's still ahead, else tomorrow. Inexact, so no special permission. */
-    fun schedule(c: Context, at: Long? = null) {
+    /** Sets the next reminder. Inexact, so no special permission. */
+    fun schedule(c: Context) {
         if (!enabled(c)) return
-        val zone = ZoneId.systemDefault()
-        val next = at ?: run {
-            val todayAt = LocalDate.now().atTime(time(c)).atZone(zone).toInstant().toEpochMilli()
-            if (todayAt > System.currentTimeMillis()) todayAt
-            else LocalDate.now().plusDays(1).atTime(time(c)).atZone(zone).toInstant().toEpochMilli()
-        }
+        val next = nextReminder(System.currentTimeMillis(), time(c), sp(c).getLong("snoozed", 0), ZoneId.systemDefault())
         val alarms = c.getSystemService(AlarmManager::class.java) ?: return
         alarms.setWindow(AlarmManager.RTC_WAKEUP, next, 10 * 60_000L, pending(c, ActionFire, 20))
     }
@@ -154,10 +156,7 @@ class NudgeReceiver : BroadcastReceiver() {
             Nudge.ActionFire -> { Nudge.show(context); Nudge.schedule(context) }
             Nudge.ActionDone -> Nudge.markDone(context)
             Nudge.ActionSwap -> { Nudge.swap(context); Nudge.show(context) }
-            Nudge.ActionSnooze -> {
-                context.getSystemService(NotificationManager::class.java)?.cancelAll()
-                Nudge.schedule(context, System.currentTimeMillis() + 60 * 60_000L)
-            }
+            Nudge.ActionSnooze -> Nudge.snooze(context)
             // After a restart or an update, alarms are gone: set the next one again.
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Nudge.schedule(context)
         }

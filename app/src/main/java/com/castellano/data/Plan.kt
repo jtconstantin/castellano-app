@@ -42,16 +42,27 @@ data class Session(val cards: List<Card>, val minutes: Int, val warmUp: Boolean)
  * - Overdue cards never pile up on screen. Past the 8, they wait for the next days.
  * - After 3 or more days away you get a 2 minute warm-up with cards you already know.
  * - A weekly goal (4 days) instead of a streak, so a missed day never resets anything.
+ * - A quiet day (little due, no new cards left) is filled up to 5 cards with the ones due
+ *   soonest, so there is always a session to do and the day can always count.
  */
 object Plan {
     const val MaxCards = 8
     const val MaxNew = 4
     const val WarmUpCards = 5
+    const val MinCards = 5
     const val WeekGoal = 4
     const val AwayDays = 3
 
     /** Days until the next review for each box. A wrong answer goes back to box 0 (today). */
     private val gaps = intArrayOf(0, 1, 3, 7, 14, 30)
+
+    /** A card's next date is always its last review plus its box's gap, so this needs no extra data. */
+    private fun reviewedToday(s: CardState, today: Long) = s.due - gaps[s.box] >= today
+
+    /** Seen cards that aren't due yet, soonest first. Ones already done today only if nothing else is left. */
+    private fun early(p: Progress, cards: List<Card>, today: Long): List<Card> =
+        cards.filter { c -> p.cards[c.id]?.let { it.due > today } == true }
+            .sortedWith(compareBy({ reviewedToday(p.cards[it.id]!!, today) }, { p.cards[it.id]!!.due }))
 
     fun isWarmUp(p: Progress, today: Long): Boolean {
         val last = p.lastDone ?: return false
@@ -71,9 +82,16 @@ object Plan {
             .sortedWith(compareBy({ p.cards[it.id]!!.due }, { p.cards[it.id]!!.box }))
             .take(MaxCards)
         val fresh = words.filter { it.id !in p.cards }.take(minOf(MaxNew, MaxCards - due.size))
-        // One clip: a due one first, else the next new one.
-        val clip = clips.filter { c -> p.cards[c.id]?.let { it.due <= today } == true }.minByOrNull { p.cards[it.id]!!.due }
+        val spare = early(p, words, today)
+        val topUp = spare.filterNot { reviewedToday(p.cards[it.id]!!, today) }
+            .take((MinCards - due.size - fresh.size).coerceAtLeast(0))
+            .ifEmpty { if (due.isEmpty() && fresh.isEmpty()) spare.take(MinCards) else emptyList() }
+        // One clip. New ones go ahead of clips you already know well, or the slang would take over a year to meet.
+        val dueClips = clips.filter { c -> p.cards[c.id]?.let { it.due <= today } == true }.sortedBy { p.cards[it.id]!!.due }
+        val clip = dueClips.firstOrNull { p.cards[it.id]!!.box <= 2 }
             ?: clips.firstOrNull { it.id !in p.cards }
+            ?: dueClips.firstOrNull()
+            ?: early(p, clips, today).firstOrNull()
         // New cards mixed in among the reviews rather than all at the end.
         val mixed = buildList {
             val d = ArrayDeque(due); val f = ArrayDeque(fresh)
@@ -83,7 +101,7 @@ object Plan {
                 f.removeFirstOrNull()?.let(::add)
             }
         }
-        val cards = mixed + listOfNotNull(clip)
+        val cards = mixed + topUp + listOfNotNull(clip)
         return Session(cards, minutes = 3, warmUp = false)
     }
 
@@ -97,7 +115,13 @@ object Plan {
 
     fun grade(p: Progress, card: Card, gotIt: Boolean, today: Long): Progress {
         val old = p.cards[card.id]
-        val box = if (gotIt) minOf((old?.box ?: 0) + 1, gaps.size - 1) else 0
+        // Right before it was due doesn't prove much yet: the card stays in its box and its wait starts over.
+        val early = old != null && old.due > today
+        val box = when {
+            !gotIt -> 0
+            early -> old!!.box
+            else -> minOf((old?.box ?: 0) + 1, gaps.size - 1)
+        }
         val state = CardState(box, today + gaps[box], (old?.seen ?: 0) + 1, (old?.misses ?: 0) + if (gotIt) 0 else 1)
         return p.copy(cards = p.cards + (card.id to state))
     }
@@ -111,6 +135,14 @@ object Plan {
     fun steps(p: Progress, cards: List<Card>): List<Step> {
         val fresh = cards.filter { !it.isClip && it.id !in p.cards }
         return cards.map { Step(it, learn = it in fresh) } + fresh.map { Step(it, learn = false) }
+    }
+
+    /** A session as plain text and back, so it survives folding, unfolding and rotating the phone. */
+    fun write(steps: List<Step>): ArrayList<String> = ArrayList(steps.map { (if (it.learn) "new:" else "quiz:") + it.card.id })
+
+    /** Null if any card is gone (an app update changed the deck): better a fresh start than a wrong place. */
+    fun read(saved: List<String>?): List<Step>? = saved?.map { s ->
+        Step(Deck.byId[s.substringAfter(':')] ?: return null, learn = s.startsWith("new:"))
     }
 
     fun finish(p: Progress, today: Long): Progress =
